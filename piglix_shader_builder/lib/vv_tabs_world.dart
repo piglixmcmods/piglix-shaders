@@ -108,23 +108,29 @@ BiomeAppearanceOverride _clearBiomeField(
   _BiomeField field,
 ) {
   return BiomeAppearanceOverride(
-    atmospherePreset:
-        field == _BiomeField.atmospherePreset ? null : o.atmospherePreset,
-    colorGradingPreset:
-        field == _BiomeField.colorGradingPreset ? null : o.colorGradingPreset,
-    lightingPreset:
-        field == _BiomeField.lightingPreset ? null : o.lightingPreset,
+    atmospherePreset: field == _BiomeField.atmospherePreset
+        ? null
+        : o.atmospherePreset,
+    colorGradingPreset: field == _BiomeField.colorGradingPreset
+        ? null
+        : o.colorGradingPreset,
+    lightingPreset: field == _BiomeField.lightingPreset
+        ? null
+        : o.lightingPreset,
     waterPreset: field == _BiomeField.waterPreset ? null : o.waterPreset,
     fogPreset: field == _BiomeField.fogPreset ? null : o.fogPreset,
     skyColor: field == _BiomeField.skyColor ? null : o.skyColor,
-    waterSurfaceColor:
-        field == _BiomeField.waterSurfaceColor ? null : o.waterSurfaceColor,
-    waterSurfaceOpacity:
-        field == _BiomeField.waterSurfaceOpacity ? null : o.waterSurfaceOpacity,
+    waterSurfaceColor: field == _BiomeField.waterSurfaceColor
+        ? null
+        : o.waterSurfaceColor,
+    waterSurfaceOpacity: field == _BiomeField.waterSurfaceOpacity
+        ? null
+        : o.waterSurfaceOpacity,
     grassColor: field == _BiomeField.grassColor ? null : o.grassColor,
     foliageColor: field == _BiomeField.foliageColor ? null : o.foliageColor,
-    precipitationType:
-        field == _BiomeField.precipitationType ? null : o.precipitationType,
+    precipitationType: field == _BiomeField.precipitationType
+        ? null
+        : o.precipitationType,
     precipitationDensity: field == _BiomeField.precipitationDensity
         ? null
         : o.precipitationDensity,
@@ -215,12 +221,14 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
       if (refBiome.dimension == BiomeDimension.overworld) {
         inherited = bo.global.merge(bo.groupOverrides[refBiome.group]);
       } else {
-        inherited = bo.groupOverrides[refBiome.group] ??
+        inherited =
+            bo.groupOverrides[refBiome.group] ??
             const BiomeAppearanceOverride();
       }
     }
 
-    final baseCg = (refBiome.dimension == BiomeDimension.overworld &&
+    final baseCg =
+        (refBiome.dimension == BiomeDimension.overworld &&
             refBiome.defaultColorGradingPreset == 'color_grading')
         ? defaultOverworldCg
         : refBiome.defaultColorGradingPreset;
@@ -242,7 +250,8 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
       foliageColor: inherited.foliageColor ?? refBiome.defaultFoliageColor,
       precipitationType:
           inherited.precipitationType ?? refBiome.defaultPrecipitationType,
-      precipitationDensity: inherited.precipitationDensity ??
+      precipitationDensity:
+          inherited.precipitationDensity ??
           refBiome.defaultPrecipitationDensity,
     );
   }
@@ -255,8 +264,9 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
         updated = bo.copyWith(global: next);
         break;
       case 1:
-        final nextGroups =
-            Map<BiomeGroup, BiomeAppearanceOverride>.from(bo.groupOverrides);
+        final nextGroups = Map<BiomeGroup, BiomeAppearanceOverride>.from(
+          bo.groupOverrides,
+        );
         if (next.isEmpty) {
           nextGroups.remove(_selectedGroup);
         } else {
@@ -266,8 +276,9 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
         break;
       case 2:
       default:
-        final nextBiomes =
-            Map<String, BiomeAppearanceOverride>.from(bo.biomeOverrides);
+        final nextBiomes = Map<String, BiomeAppearanceOverride>.from(
+          bo.biomeOverrides,
+        );
         if (next.isEmpty) {
           nextBiomes.remove(_selectedBiome.id);
         } else {
@@ -286,10 +297,8 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
   Future<void> _openCopyFromDialog() async {
     final picked = await showDialog<BiomeAppearanceOverride>(
       context: context,
-      builder: (ctx) => _CopyFromBiomeDialog(
-        config: widget.config,
-        accent: _accent,
-      ),
+      builder: (ctx) =>
+          _CopyFromBiomeDialog(config: widget.config, accent: _accent),
     );
     if (picked != null && mounted) {
       _applyLayerOverride(picked);
@@ -388,12 +397,12 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
     final filtered = q.isEmpty
         ? kVanillaBiomes
         : kVanillaBiomes
-            .where(
-              (b) =>
-                  b.displayName.toLowerCase().contains(q) ||
-                  b.id.toLowerCase().contains(q),
-            )
-            .toList();
+              .where(
+                (b) =>
+                    b.displayName.toLowerCase().contains(q) ||
+                    b.id.toLowerCase().contains(q),
+              )
+              .toList();
     final overrides = widget.config.biomeOverrides.biomeOverrides;
 
     return Column(
@@ -403,12 +412,21 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
           controller: _searchController,
           style: const TextStyle(color: Colors.white, fontSize: 13),
           decoration: InputDecoration(
-            hintText: 'Search all 87 biomes by name or id (e.g. cherry_grove)...',
+            hintText:
+                'Search all 87 biomes by name or id (e.g. cherry_grove)...',
             hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
-            prefixIcon: const Icon(Icons.search_rounded, color: Colors.white54, size: 18),
+            prefixIcon: const Icon(
+              Icons.search_rounded,
+              color: Colors.white54,
+              size: 18,
+            ),
             suffixIcon: _searchQuery.isNotEmpty
                 ? IconButton(
-                    icon: const Icon(Icons.close_rounded, color: Colors.white54, size: 17),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Colors.white54,
+                      size: 17,
+                    ),
                     onPressed: () {
                       _searchController.clear();
                       setState(() => _searchQuery = '');
@@ -418,7 +436,10 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
             isDense: true,
             filled: true,
             fillColor: kVVSurface,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(color: kVVBorder),
@@ -551,7 +572,8 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
           'Applies to all Overworld biomes unless overridden by Group or Single Biome. Nether & End preserve their dimension defaults.';
     } else if (_layer == 1) {
       targetTitle = 'Group · ${_selectedGroup.displayName}';
-      targetNote = (_selectedGroup == BiomeGroup.nether ||
+      targetNote =
+          (_selectedGroup == BiomeGroup.nether ||
               _selectedGroup == BiomeGroup.end)
           ? 'Dimension group — inherits dimension defaults unless overridden here.'
           : 'Inherits from Global (Overworld) for any unset property.';
@@ -704,12 +726,19 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
     final ov = _activeOverride;
     final base = _inheritedBaseline();
 
-    final effectiveWaterPreset = ov.waterPreset ?? base.waterPreset ?? 'water_tropical';
-    final effectiveSky = ov.skyColor ?? base.skyColor ?? const Color(0xFF4461D4);
+    final effectiveWaterPreset =
+        ov.waterPreset ?? base.waterPreset ?? 'water_tropical';
+    final effectiveSky =
+        ov.skyColor ?? base.skyColor ?? const Color(0xFF4461D4);
     final effectiveWaterColor =
-        ov.waterSurfaceColor ?? base.waterSurfaceColor ?? const Color(0xFF44AFF5);
+        ov.waterSurfaceColor ??
+        base.waterSurfaceColor ??
+        const Color(0xFF44AFF5);
     final effectiveWaterOpacity =
-        (ov.waterSurfaceOpacity ?? base.waterSurfaceOpacity ?? 1.0).clamp(0.0, 1.0);
+        (ov.waterSurfaceOpacity ?? base.waterSurfaceOpacity ?? 1.0).clamp(
+          0.0,
+          1.0,
+        );
     final effectiveGrass =
         ov.grassColor ?? base.grassColor ?? const Color(0xFF79C05A);
     final effectiveFoliage =
@@ -717,35 +746,56 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
     final effectivePrecip =
         ov.precipitationType ?? base.precipitationType ?? 'none';
     final effectivePrecipDensity =
-        (ov.precipitationDensity ?? base.precipitationDensity ?? 0.35)
-            .clamp(0.0, 1.0);
+        (ov.precipitationDensity ?? base.precipitationDensity ?? 0.35).clamp(
+          0.0,
+          1.0,
+        );
 
     final effectiveFog = ov.fogPreset ?? base.fogPreset ?? 'fog_overworld';
     final effectiveCg =
         ov.colorGradingPreset ?? base.colorGradingPreset ?? 'color_grading';
     final effectiveAtmo =
         ov.atmospherePreset ?? base.atmospherePreset ?? 'global_atmosphere';
-    final effectiveLight =
-        ov.lightingPreset ?? base.lightingPreset ?? 'global';
+    final effectiveLight = ov.lightingPreset ?? base.lightingPreset ?? 'global';
 
-    final int customGroupCount = widget.config.biomeOverrides.groupOverrides.values
+    final int customGroupCount = widget
+        .config
+        .biomeOverrides
+        .groupOverrides
+        .values
         .where((e) => !e.isEmpty)
         .length;
-    final int customBiomeCount = widget.config.biomeOverrides.biomeOverrides.values
+    final int customBiomeCount = widget
+        .config
+        .biomeOverrides
+        .biomeOverrides
+        .values
         .where((e) => !e.isEmpty)
         .length;
 
     final String biomeLabel = _layer == 0
         ? 'Overworld Global'
         : (_layer == 1
-            ? _selectedGroup.displayName
-            : _selectedBiome.displayName);
+              ? _selectedGroup.displayName
+              : _selectedBiome.displayName);
+
+    final String? previewFocus = _layer == 0
+        ? null
+        : switch (_layer == 1 ? _selectedGroup : _selectedBiome.group) {
+            BiomeGroup.snow => 'snowy',
+            BiomeGroup.forest => 'plains',
+            BiomeGroup.desertBadlands => 'desert',
+            BiomeGroup.jungle => 'jungle',
+            BiomeGroup.ocean => 'ocean',
+            _ => null,
+          };
 
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
         VVBiomesPreviewBanner(
           biomeLabel: biomeLabel,
+          focus: previewFocus,
           skyColor: effectiveSky,
           grassColor: effectiveGrass,
           foliageColor: effectiveFoliage,
@@ -818,9 +868,11 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
               explicitValue: ov.waterPreset,
               effectiveValue: effectiveWaterPreset,
               options: _kWaterPresetOptions,
-              onSelected: (v) => _applyLayerOverride(ov.copyWith(waterPreset: v)),
-              onClear: () =>
-                  _applyLayerOverride(_clearBiomeField(ov, _BiomeField.waterPreset)),
+              onSelected: (v) =>
+                  _applyLayerOverride(ov.copyWith(waterPreset: v)),
+              onClear: () => _applyLayerOverride(
+                _clearBiomeField(ov, _BiomeField.waterPreset),
+              ),
             ),
 
             _BiomeOverrideCard(
@@ -866,8 +918,9 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
             _BiomeOverrideCard(
               isOverridden: ov.grassColor != null,
               accent: _accent,
-              onClear: () =>
-                  _applyLayerOverride(_clearBiomeField(ov, _BiomeField.grassColor)),
+              onClear: () => _applyLayerOverride(
+                _clearBiomeField(ov, _BiomeField.grassColor),
+              ),
               child: VVColorRow(
                 label: 'Grass Color',
                 tooltip: (ov.grassColor == null && base.grassColor == null)
@@ -959,8 +1012,9 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
               effectiveValue: effectiveFog,
               options: _kFogPresetOptions,
               onSelected: (v) => _applyLayerOverride(ov.copyWith(fogPreset: v)),
-              onClear: () =>
-                  _applyLayerOverride(_clearBiomeField(ov, _BiomeField.fogPreset)),
+              onClear: () => _applyLayerOverride(
+                _clearBiomeField(ov, _BiomeField.fogPreset),
+              ),
             ),
             _buildPresetChipField(
               label: 'Color Mood Link',
@@ -1126,10 +1180,7 @@ class _CopyFromBiomeDialog extends StatefulWidget {
   final VVShaderConfig config;
   final Color accent;
 
-  const _CopyFromBiomeDialog({
-    required this.config,
-    required this.accent,
-  });
+  const _CopyFromBiomeDialog({required this.config, required this.accent});
 
   @override
   State<_CopyFromBiomeDialog> createState() => _CopyFromBiomeDialogState();
@@ -1166,12 +1217,12 @@ class _CopyFromBiomeDialogState extends State<_CopyFromBiomeDialog> {
     final biomes = q.isEmpty
         ? kVanillaBiomes
         : kVanillaBiomes
-            .where(
-              (b) =>
-                  b.displayName.toLowerCase().contains(q) ||
-                  b.id.toLowerCase().contains(q),
-            )
-            .toList();
+              .where(
+                (b) =>
+                    b.displayName.toLowerCase().contains(q) ||
+                    b.id.toLowerCase().contains(q),
+              )
+              .toList();
 
     return AlertDialog(
       backgroundColor: kVVSurface,
@@ -1208,8 +1259,15 @@ class _CopyFromBiomeDialogState extends State<_CopyFromBiomeDialog> {
                 style: const TextStyle(color: Colors.white, fontSize: 12.5),
                 decoration: InputDecoration(
                   hintText: 'Filter biomes...',
-                  hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 17, color: Colors.white54),
+                  hintStyle: const TextStyle(
+                    color: Colors.white38,
+                    fontSize: 12,
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: 17,
+                    color: Colors.white54,
+                  ),
                   isDense: true,
                   filled: true,
                   fillColor: kVVBackground,
@@ -1410,19 +1468,22 @@ class VVSurfaceTab extends StatelessWidget {
           children: [
             VVLabeledSlider(
               label: 'Fallback Metalness',
-              tooltip: 'Global metalness fallback (0..255) for blocks, actors, items.',
+              tooltip:
+                  'Global metalness fallback (0..255) for blocks, actors, items.',
               value: s.metalness.toDouble(),
               min: 0,
               max: 255,
               divisions: 255,
               decimals: 0,
               accent: _accent,
-              onChanged: (v) =>
-                  _updateSurface(s.copyWith(metalness: v.round().clamp(0, 255))),
+              onChanged: (v) => _updateSurface(
+                s.copyWith(metalness: v.round().clamp(0, 255)),
+              ),
             ),
             VVLabeledSlider(
               label: 'Fallback Emissive',
-              tooltip: 'Global emissive glow fallback (0..255). Keep 0 unless all blocks should glow.',
+              tooltip:
+                  'Global emissive glow fallback (0..255). Keep 0 unless all blocks should glow.',
               value: s.emissive.toDouble(),
               min: 0,
               max: 255,
@@ -1434,27 +1495,31 @@ class VVSurfaceTab extends StatelessWidget {
             ),
             VVLabeledSlider(
               label: 'Fallback Roughness',
-              tooltip: 'Global roughness fallback (0 = mirror glossy, 255 = fully matte).',
+              tooltip:
+                  'Global roughness fallback (0 = mirror glossy, 255 = fully matte).',
               value: s.roughness.toDouble(),
               min: 0,
               max: 255,
               divisions: 255,
               decimals: 0,
               accent: _accent,
-              onChanged: (v) =>
-                  _updateSurface(s.copyWith(roughness: v.round().clamp(0, 255))),
+              onChanged: (v) => _updateSurface(
+                s.copyWith(roughness: v.round().clamp(0, 255)),
+              ),
             ),
             VVLabeledSlider(
               label: 'Fallback Subsurface',
-              tooltip: 'Global subsurface scattering fallback for blocks (0..255).',
+              tooltip:
+                  'Global subsurface scattering fallback for blocks (0..255).',
               value: s.subsurface.toDouble(),
               min: 0,
               max: 255,
               divisions: 255,
               decimals: 0,
               accent: _accent,
-              onChanged: (v) =>
-                  _updateSurface(s.copyWith(subsurface: v.round().clamp(0, 255))),
+              onChanged: (v) => _updateSurface(
+                s.copyWith(subsurface: v.round().clamp(0, 255)),
+              ),
             ),
           ],
         ),
@@ -1668,7 +1733,8 @@ class VVPerformanceTab extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 10),
               child: InkWell(
                 borderRadius: BorderRadius.circular(11),
-                onTap: () => _updatePerf(perf.copyWith(activeTier: profile.tier)),
+                onTap: () =>
+                    _updatePerf(perf.copyWith(activeTier: profile.tier)),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
                   padding: const EdgeInsets.all(12),
@@ -1750,7 +1816,8 @@ class VVPerformanceTab extends StatelessWidget {
                           ),
                           _TierSpecChip(
                             label: 'Fog Scale',
-                            value: '${(profile.fogDensityScale * 100).round()}%',
+                            value:
+                                '${(profile.fogDensityScale * 100).round()}%',
                           ),
                           _TierSpecChip(
                             label: 'Shadows',
@@ -1853,12 +1920,14 @@ class VVPerformanceTab extends StatelessWidget {
               divisions: 29,
               decimals: 0,
               accent: _accent,
-              onChanged: (v) =>
-                  _updatePerf(perf.copyWith(octavesLow: v.round().clamp(1, 30))),
+              onChanged: (v) => _updatePerf(
+                perf.copyWith(octavesLow: v.round().clamp(1, 30)),
+              ),
             ),
             VVLabeledSlider(
               label: 'Medium · Waves Octaves',
-              tooltip: 'Wave octave count exported in the Medium subpack (1..30).',
+              tooltip:
+                  'Wave octave count exported in the Medium subpack (1..30).',
               value: perf.octavesMedium.toDouble(),
               min: 1,
               max: 30,
@@ -1871,19 +1940,22 @@ class VVPerformanceTab extends StatelessWidget {
             ),
             VVLabeledSlider(
               label: 'High · Waves Octaves',
-              tooltip: 'Wave octave count exported in the High subpack (1..30).',
+              tooltip:
+                  'Wave octave count exported in the High subpack (1..30).',
               value: perf.octavesHigh.toDouble(),
               min: 1,
               max: 30,
               divisions: 29,
               decimals: 0,
               accent: _accent,
-              onChanged: (v) =>
-                  _updatePerf(perf.copyWith(octavesHigh: v.round().clamp(1, 30))),
+              onChanged: (v) => _updatePerf(
+                perf.copyWith(octavesHigh: v.round().clamp(1, 30)),
+              ),
             ),
             VVLabeledSlider(
               label: 'Ultra · Waves Octaves',
-              tooltip: 'Wave octave count exported in the Ultra subpack (1..30).',
+              tooltip:
+                  'Wave octave count exported in the Ultra subpack (1..30).',
               value: perf.octavesUltra.toDouble(),
               min: 1,
               max: 30,
@@ -1903,8 +1975,9 @@ class VVPerformanceTab extends StatelessWidget {
               max: 1024,
               decimals: 0,
               accent: _accent,
-              onChanged: (v) =>
-                  _updatePerf(perf.copyWith(texelLow: v.round().clamp(1, 1024))),
+              onChanged: (v) => _updatePerf(
+                perf.copyWith(texelLow: v.round().clamp(1, 1024)),
+              ),
             ),
             VVLabeledSlider(
               label: 'Medium · Shadow Texel Size',
@@ -1926,8 +1999,9 @@ class VVPerformanceTab extends StatelessWidget {
               max: 1024,
               decimals: 0,
               accent: _accent,
-              onChanged: (v) =>
-                  _updatePerf(perf.copyWith(texelHigh: v.round().clamp(1, 1024))),
+              onChanged: (v) => _updatePerf(
+                perf.copyWith(texelHigh: v.round().clamp(1, 1024)),
+              ),
             ),
             VVLabeledSlider(
               label: 'Ultra · Shadow Texel Size',
@@ -2234,7 +2308,10 @@ class _VVExportTabState extends State<VVExportTab> {
               style: const TextStyle(color: Colors.white, fontSize: 12.5),
               decoration: InputDecoration(
                 labelText: 'Pack Description',
-                labelStyle: const TextStyle(color: Colors.white54, fontSize: 12),
+                labelStyle: const TextStyle(
+                  color: Colors.white54,
+                  fontSize: 12,
+                ),
                 isDense: true,
                 filled: true,
                 fillColor: kVVSurface,
@@ -2284,12 +2361,14 @@ class _VVExportTabState extends State<VVExportTab> {
                           color: Color(0xFFF87171),
                         ),
                         SizedBox(width: 6),
-                        Text(
-                          'Fix errors before exporting',
-                          style: TextStyle(
-                            color: Color(0xFFF87171),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
+                        Expanded(
+                          child: Text(
+                            'Fix errors before exporting',
+                            style: TextStyle(
+                              color: Color(0xFFF87171),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
@@ -2333,12 +2412,14 @@ class _VVExportTabState extends State<VVExportTab> {
                           color: Color(0xFFFBBF24),
                         ),
                         SizedBox(width: 6),
-                        Text(
-                          'Advisories (non-blocking)',
-                          style: TextStyle(
-                            color: Color(0xFFFBBF24),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
+                        Expanded(
+                          child: Text(
+                            'Advisories (non-blocking)',
+                            style: TextStyle(
+                              color: Color(0xFFFBBF24),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],

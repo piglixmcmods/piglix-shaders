@@ -214,11 +214,15 @@ VVShaderConfig applyTierToConfig(VVShaderConfig cfg, TierProfile profile) {
 
   final tierFog = cfg.fog.copyWith(
     volumetricMaxDensity:
-        (cfg.fog.volumetricMaxDensity * profile.fogDensityScale)
-            .clamp(0.002, 0.25),
+        (cfg.fog.volumetricMaxDensity * profile.fogDensityScale).clamp(
+          0.002,
+          0.25,
+        ),
     underwaterVolumeDensity:
-        (cfg.fog.underwaterVolumeDensity * profile.fogDensityScale)
-            .clamp(0.002, 0.08),
+        (cfg.fog.underwaterVolumeDensity * profile.fogDensityScale).clamp(
+          0.002,
+          0.08,
+        ),
   );
 
   return cfg.copyWith(
@@ -251,14 +255,11 @@ VVShaderConfig applyLiteStyle(VVShaderConfig cfg) {
 
   // Blend volumetric fog 40% toward subtle/neutral (0.015)
   final liteFog = cfg.fog.copyWith(
-    volumetricMaxDensity:
-        (cfg.fog.volumetricMaxDensity * 0.6 + 0.015 * 0.4).clamp(0.002, 0.25),
+    volumetricMaxDensity: (cfg.fog.volumetricMaxDensity * 0.6 + 0.015 * 0.4)
+        .clamp(0.002, 0.25),
   );
 
-  return cfg.copyWith(
-    colorGrading: liteCg,
-    fog: liteFog,
-  );
+  return cfg.copyWith(colorGrading: liteCg, fog: liteFog);
 }
 
 /// Detailed cost component breakdown for the 100-point performance score (Rule 27).
@@ -341,11 +342,13 @@ PerformanceScoreResult computePerformanceScore(VVShaderConfig cfg) {
     shadowCost = 25.0;
   } else {
     // blocky shadows: texel size 1..1024
-    shadowCost = 5.0 + ((cfg.lighting.shadowTexelSize.clamp(1, 1024) / 1024.0) * 15.0);
+    shadowCost =
+        5.0 + ((cfg.lighting.shadowTexelSize.clamp(1, 1024) / 1024.0) * 15.0);
   }
 
   // 2. Volumetric fog (Samples / Steps / Media): 20% (up to 20 pts)
-  final airFogCost = (cfg.fog.volumetricMaxDensity / 0.25).clamp(0.0, 1.0) * 12.0;
+  final airFogCost =
+      (cfg.fog.volumetricMaxDensity / 0.25).clamp(0.0, 1.0) * 12.0;
   final waterFogCost =
       (cfg.fog.underwaterVolumeDensity / 0.08).clamp(0.0, 1.0) * 8.0;
   final volumetricCost = (airFogCost + waterFogCost).clamp(0.0, 20.0);
@@ -353,7 +356,8 @@ PerformanceScoreResult computePerformanceScore(VVShaderConfig cfg) {
   // 3. Point lights count + radius: 20% (up to 20 pts)
   final totalBlocks = LightingConfig.totalPointLightBlocks;
   final pointLightCost =
-      (pointLights / (totalBlocks > 0 ? totalBlocks : 44)).clamp(0.0, 1.0) * 20.0;
+      (pointLights / (totalBlocks > 0 ? totalBlocks : 44)).clamp(0.0, 1.0) *
+      20.0;
 
   // 4. Caustics + Wave octaves: 15% (up to 15 pts)
   final maxOctaves = [
@@ -389,14 +393,15 @@ PerformanceScoreResult computePerformanceScore(VVShaderConfig cfg) {
     colorGrading: colorGradingCost,
   );
 
-  final totalScore = (shadowCost +
-          volumetricCost +
-          pointLightCost +
-          waterCost +
-          pbrCost +
-          colorGradingCost)
-      .round()
-      .clamp(0, 100);
+  final totalScore =
+      (shadowCost +
+              volumetricCost +
+              pointLightCost +
+              waterCost +
+              pbrCost +
+              colorGradingCost)
+          .round()
+          .clamp(0, 100);
 
   // Rule 28: Mobile GPU memory bandwidth throttling warnings
   if (pointLights > 16) {

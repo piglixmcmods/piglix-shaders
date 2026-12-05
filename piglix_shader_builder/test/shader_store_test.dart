@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:piglix_shader_builder/my_shaders_screen.dart';
 import 'package:piglix_shader_builder/shader_presets.dart';
@@ -35,26 +36,90 @@ void main() {
       expect(restored.previewColor.toARGB32(), item.previewColor.toARGB32());
     });
 
-    test('UserShaderStore adding and removing shaders in memory', () async {
-      UserShaderStore.shaders.clear();
-      expect(UserShaderStore.shaders.length, 0);
+    test(
+      'UserShaderStore adding and removing shaders persists cleanly',
+      () async {
+        final tempDir = Directory.systemTemp.createTempSync(
+          'piglix_store_crud_',
+        );
+        const channel = MethodChannel('plugins.flutter.io/path_provider');
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              if (call.method == 'getApplicationDocumentsDirectory') {
+                return tempDir.path;
+              }
+              return null;
+            });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, null);
+          UserShaderStore.resetForTesting();
+          if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+        });
 
-      await UserShaderStore.addShader(
-        name: 'Test Aurora Shader',
-        bytes: [0, 1, 2, 3, 4],
-        previewColor: const Color(0xFFE91E63),
-      );
+        UserShaderStore.resetForTesting();
+        expect(UserShaderStore.shaders.length, 0);
 
-      expect(UserShaderStore.shaders.length, 1);
-      final created = UserShaderStore.shaders.first;
-      expect(created.name, 'Test Aurora Shader');
-      expect(created.byteSize, 5);
-      expect(created.previewColor, const Color(0xFFE91E63));
+        await UserShaderStore.addShader(
+          name: 'Test Aurora Shader',
+          bytes: [0, 1, 2, 3, 4],
+          previewColor: const Color(0xFFE91E63),
+        );
 
-      // Test removal
-      await UserShaderStore.removeShader(created.id);
-      expect(UserShaderStore.shaders.length, 0);
-    });
+        expect(UserShaderStore.shaders.length, 1);
+        final created = UserShaderStore.shaders.first;
+        expect(created.name, 'Test Aurora Shader');
+        expect(created.byteSize, 5);
+        expect(created.previewColor, const Color(0xFFE91E63));
+        expect(created.localFilePath, isNotNull);
+        expect(File(created.localFilePath!).existsSync(), isTrue);
+
+        // Test removal
+        await UserShaderStore.removeShader(created.id);
+        expect(UserShaderStore.shaders.length, 0);
+        expect(File(created.localFilePath!).existsSync(), isFalse);
+      },
+    );
+
+    test(
+      'UserShaderStore.addShader throws on write failure and surfaces storage-full errors',
+      () async {
+        const channel = MethodChannel('plugins.flutter.io/path_provider');
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              throw PlatformException(
+                code: 'ENOSPC',
+                message: 'No space left on device (OS Error: errno = 28)',
+              );
+            });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, null);
+          UserShaderStore.resetForTesting();
+        });
+
+        UserShaderStore.resetForTesting();
+        await expectLater(
+          UserShaderStore.addShader(
+            name: 'Unwritable Pack',
+            bytes: [1, 2, 3],
+            previewColor: const Color(0xFF22C55E),
+          ),
+          throwsA(isA<PlatformException>()),
+        );
+        expect(UserShaderStore.shaders, isEmpty);
+        expect(
+          UserShaderStore.formatStorageError(
+            const FileSystemException(
+              'Write failed',
+              '',
+              OSError('No space left on device', 28),
+            ),
+          ),
+          contains('Storage full'),
+        );
+      },
+    );
 
     test('UserShaderItem.loadBytes() caches and returns byte buffer', () async {
       final item = UserShaderItem(

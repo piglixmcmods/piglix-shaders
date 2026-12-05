@@ -16,6 +16,7 @@ import 'piglix_logo_data.dart';
 import 'shader_presets.dart';
 import 'vv_biomes.dart';
 import 'vv_config.dart';
+import 'vv_draft_store.dart';
 import 'vv_editor_widgets.dart';
 import 'vv_generator.dart';
 import 'vv_import.dart';
@@ -25,8 +26,31 @@ import 'vv_tabs_world.dart';
 import 'vv_guide_modal.dart';
 import 'analytics_service.dart';
 
-Archive _decodeZipWorker(List<int> bytes) => ZipDecoder().decodeBytes(bytes);
-List<int> _encodeZipWorker(Archive archive) => ZipEncoder().encode(archive);
+typedef _CompileWorkerArgs = ({
+  List<int> baseZipBytes,
+  VVShaderConfig config,
+  List<int> iconBytes,
+  String packUuid,
+  String moduleUuid,
+});
+
+({List<int> bytes, String? error}) _compileAndValidateWorker(
+  _CompileWorkerArgs args,
+) {
+  final sourceArchive = decodeAndValidateZipBytes(args.baseZipBytes);
+  final compiledArchive = buildArchive(
+    sourceArchive,
+    args.config,
+    packIconBytes: args.iconBytes,
+    packUuid: args.packUuid,
+    moduleUuid: args.moduleUuid,
+  );
+  final archiveReport = validateArchive(compiledArchive, args.config);
+  if (!archiveReport.isValid) {
+    return (bytes: const <int>[], error: archiveReport.errors.first);
+  }
+  return (bytes: ZipEncoder().encode(compiledArchive), error: null);
+}
 
 /// 9-Tab Minecraft Bedrock Vibrant Visuals (.mcpack) Shader Builder screen.
 class ShaderEditorScreen extends StatefulWidget {
@@ -37,6 +61,7 @@ class ShaderEditorScreen extends StatefulWidget {
   final ShaderPresetConfig? presetConfig;
   final VVShaderConfig? initialVVConfig;
   final String? migrationNotice;
+  final int initialTabIndex;
 
   const ShaderEditorScreen({
     super.key,
@@ -47,6 +72,7 @@ class ShaderEditorScreen extends StatefulWidget {
     this.presetConfig,
     this.initialVVConfig,
     this.migrationNotice,
+    this.initialTabIndex = 0,
   });
 
   @override
@@ -66,13 +92,55 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
   List<int>? _generatedPackBytes;
   String? _generatedPackName;
   bool _isGenerated = false;
+  bool _isCompiling = false;
+  int _lastTabIndex = 0;
+  VVShaderConfig? _validatedForConfig;
+  ValidationReport? _cachedValidation;
+  Timer? _draftSaveTimer;
+
+  static const Duration _draftDebounce = Duration(milliseconds: 650);
+
+  void _scheduleDraftSave() {
+    if (_isCompiling) return;
+    _draftSaveTimer?.cancel();
+    _draftSaveTimer = Timer(_draftDebounce, () {
+      if (!mounted || _isCompiling) return;
+      unawaited(
+        EditorDraftStore.saveDraft(
+          _config,
+          tabIndex: _tabController.index,
+        ).catchError((_) {}),
+      );
+    });
+  }
+
+  ValidationReport get _validationReport {
+    if (!identical(_validatedForConfig, _config) || _cachedValidation == null) {
+      _validatedForConfig = _config;
+      _cachedValidation = validateConfig(_config);
+    }
+    return _cachedValidation!;
+  }
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: kVVTabMetas.length, vsync: this);
+    final safeTabIndex = widget.initialTabIndex.clamp(
+      0,
+      kVVTabMetas.length - 1,
+    );
+    _lastTabIndex = safeTabIndex;
+    _tabController = TabController(
+      length: kVVTabMetas.length,
+      vsync: this,
+      initialIndex: safeTabIndex,
+    );
     _tabController.addListener(() {
-      if (mounted) setState(() {});
+      if (mounted && _tabController.index != _lastTabIndex) {
+        _lastTabIndex = _tabController.index;
+        setState(() {});
+        _scheduleDraftSave();
+      }
     });
 
     _activeLogoBytes = widget.uploadedLogoBytes;
@@ -104,6 +172,7 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
 
   @override
   void dispose() {
+    _draftSaveTimer?.cancel();
     _tabController.dispose();
     super.dispose();
   }
@@ -115,6 +184,7 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
         _config = next;
         _isGenerated = false;
       });
+      _scheduleDraftSave();
       return;
     }
 
@@ -127,6 +197,7 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
       _config = next;
       _isGenerated = false;
     });
+    _scheduleDraftSave();
   }
 
   void _undo() {
@@ -137,6 +208,7 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
       _config = prev;
       _isGenerated = false;
     });
+    _scheduleDraftSave();
   }
 
   void _redo() {
@@ -147,6 +219,7 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
       _config = next;
       _isGenerated = false;
     });
+    _scheduleDraftSave();
   }
 
   void _resetTab(int tabIdx) {
@@ -157,28 +230,28 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
       1 => _config.copyWith(lighting: defaults.lighting),
       2 => _config.copyWith(fog: defaults.fog),
       3 => _config.copyWith(
-          waterGlobal: defaults.waterGlobal,
-          waterTropical: defaults.waterTropical,
-          waterOcean: defaults.waterOcean,
-          waterDeepOcean: defaults.waterDeepOcean,
-          waterRiver: defaults.waterRiver,
-          waterSwamp: defaults.waterSwamp,
-        ),
+        waterGlobal: defaults.waterGlobal,
+        waterTropical: defaults.waterTropical,
+        waterOcean: defaults.waterOcean,
+        waterDeepOcean: defaults.waterDeepOcean,
+        waterRiver: defaults.waterRiver,
+        waterSwamp: defaults.waterSwamp,
+      ),
       4 => _config.copyWith(
-          colorGrading: defaults.colorGrading,
-          activeMood: defaults.activeMood,
-        ),
+        colorGrading: defaults.colorGrading,
+        activeMood: defaults.activeMood,
+      ),
       5 => _config.copyWith(biomeOverrides: const BiomeOverridesConfig()),
       6 => _config.copyWith(surface: defaults.surface),
       7 => _config.copyWith(performance: defaults.performance),
       8 => _config.copyWith(
-          packName: _baselineConfig.packName,
-          packDescription: defaults.packDescription,
-          packVersion: defaults.packVersion,
-          performance: _config.performance.copyWith(
-            exportAllTiers: defaults.performance.exportAllTiers,
-          ),
+        packName: _baselineConfig.packName,
+        packDescription: defaults.packDescription,
+        packVersion: defaults.packVersion,
+        performance: _config.performance.copyWith(
+          exportAllTiers: defaults.performance.exportAllTiers,
         ),
+      ),
       _ => _config,
     };
 
@@ -190,6 +263,7 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
       }
       _isGenerated = false;
     });
+    _scheduleDraftSave();
     _snack('Reset ${kVVTabMetas[tabIdx].label} to defaults');
   }
 
@@ -205,8 +279,9 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
             fontSize: 13,
           ),
         ),
-        backgroundColor:
-            isError ? const Color(0xFF5D1E1E) : const Color(0xFF262422),
+        backgroundColor: isError
+            ? const Color(0xFF5D1E1E)
+            : const Color(0xFF262422),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
@@ -226,7 +301,12 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
         allowedExtensions: ['png', 'jpg', 'jpeg'],
       );
       if (f == null) return;
-      final bytes = await f.readAsBytes();
+      final bytes = await readStreamWithLimit(
+        f.readAsByteStream(),
+        knownLength: f.lengthSync(),
+        maxBytes: kMaxImportIconBytes,
+        label: 'Pack icon',
+      );
       if (bytes.isEmpty) return;
       final normalized = await normalizePackIconPng(bytes);
       if (!mounted) return;
@@ -257,9 +337,11 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
       return true;
     }
 
-    final hasActiveSession = widget.presetConfig != null ||
+    final hasActiveSession =
+        widget.presetConfig != null ||
         widget.initialVVConfig != null ||
-        (widget.uploadedShaderBytes != null && widget.uploadedShaderBytes!.isNotEmpty) ||
+        (widget.uploadedShaderBytes != null &&
+            widget.uploadedShaderBytes!.isNotEmpty) ||
         _undoHistory.canUndo ||
         _config != _baselineConfig ||
         _activeLogoBytes != widget.uploadedLogoBytes ||
@@ -328,15 +410,16 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text(
               'Discard',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
             ),
           ),
         ],
       ),
     );
+    if (result == true) {
+      _draftSaveTimer?.cancel();
+      unawaited(EditorDraftStore.clearDraft());
+    }
     return result ?? false;
   }
 
@@ -347,23 +430,23 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
   // ── COMPILATION & EXPORT ─────────────────────────────────────────────────
 
   void _generatePack() {
-    final report = validateConfig(_config);
+    if (_isCompiling) return;
+    final report = _validationReport;
     if (!report.isValid) {
-      _snack(
-        'Cannot export: ${report.errors.first}',
-        isError: true,
-      );
+      _snack('Cannot export: ${report.errors.first}', isError: true);
       _tabController.animateTo(kVVTabMetas.length - 1);
       return;
     }
 
+    _isCompiling = true;
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => VVCompileProgressDialog(
-        onCompile: (p, s) => _doCompile(p, s),
-      ),
-    );
+      builder: (_) =>
+          VVCompileProgressDialog(onCompile: (p, s) => _doCompile(p, s)),
+    ).whenComplete(() {
+      _isCompiling = false;
+    });
   }
 
   Future<void> _doCompile(
@@ -374,86 +457,89 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
       progressN.value = 0.08;
       statusN.value = 'Loading Vibrant Visuals base assets...';
 
-      Archive sourceArchive;
+      final List<int> baseZipBytes;
       if (widget.uploadedShaderBytes != null &&
           widget.uploadedShaderBytes!.isNotEmpty) {
-        sourceArchive = await compute(
-          _decodeZipWorker,
-          widget.uploadedShaderBytes!,
-        );
+        baseZipBytes = widget.uploadedShaderBytes!;
       } else {
         final byteData = await rootBundle.load('assets/base_shader.zip');
-        sourceArchive = await compute(
-          _decodeZipWorker,
-          byteData.buffer.asUint8List(),
-        );
+        baseZipBytes = byteData.buffer.asUint8List();
       }
 
+      progressN.value = 0.20;
+      statusN.value = 'Preparing pack icon & metadata...';
       final iconBytes =
           _activeLogoBytes ?? widget.uploadedLogoBytes ?? kPiglixLogoBytes;
       final normalizedIcon = await normalizePackIconPng(iconBytes);
       final packUuid = const Uuid().v4();
       final moduleUuid = const Uuid().v4();
 
-      final compiledArchive = buildArchive(
-        sourceArchive,
-        _config,
-        packIconBytes: normalizedIcon,
+      progressN.value = 0.42;
+      statusN.value = 'Compiling 87 biomes & compressing .mcpack...';
+      final result = await compute(_compileAndValidateWorker, (
+        baseZipBytes: baseZipBytes,
+        config: _config,
+        iconBytes: normalizedIcon,
         packUuid: packUuid,
         moduleUuid: moduleUuid,
-        onProgress: (p, msg) {
-          progressN.value = (p * 0.85).clamp(0.05, 0.88);
-          statusN.value = msg;
-        },
-      );
+      ));
 
-      progressN.value = 0.88;
-      statusN.value = 'Validating pack schemas & 87 biomes...';
-      final archiveReport = validateArchive(compiledArchive, _config);
-      if (!archiveReport.isValid) {
-        throw StateError(archiveReport.errors.first);
+      if (result.error != null) {
+        throw StateError(result.error!);
       }
-
-      progressN.value = 0.93;
-      statusN.value = 'Compressing .mcpack archive...';
-      final encoded = await compute(_encodeZipWorker, compiledArchive);
-
-      progressN.value = 1.0;
-      statusN.value = 'Pack ready!';
 
       final pName = _config.packName.trim().isEmpty
           ? 'Piglix Shader'
           : _config.packName.trim();
+      final safeFileName = sanitizeMcpackFileName(pName);
+
+      progressN.value = 0.88;
+      statusN.value = 'Saving pack to device storage...';
+
+      await UserShaderStore.addShader(
+        name: pName,
+        bytes: result.bytes,
+        previewColor: _config.atmosphere.noonHorizon,
+      );
+
+      _draftSaveTimer?.cancel();
+      await EditorDraftStore.clearDraft();
+
+      progressN.value = 1.0;
+      statusN.value = 'Pack ready!';
 
       if (mounted) {
         setState(() {
-          _generatedPackBytes = encoded;
-          _generatedPackName = '$pName.mcpack';
+          _generatedPackBytes = result.bytes;
+          _generatedPackName = safeFileName;
           _isGenerated = true;
         });
       }
-
-      UserShaderStore.addShader(
-        name: pName,
-        bytes: encoded,
-        previewColor: _config.atmosphere.noonHorizon,
-      );
 
       await Future.delayed(const Duration(milliseconds: 140));
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) Navigator.pop(context);
-      _snack('Export failed: $e', isError: true);
+      _snack(
+        UserShaderStore.formatStorageError(e, prefix: 'Export failed'),
+        isError: true,
+      );
+    } finally {
+      _isCompiling = false;
     }
   }
 
   Future<void> _downloadPack() async {
     if (_generatedPackBytes == null) return;
-    final pName = _generatedPackName ?? 'piglix_shader.mcpack';
-    AnalyticsService.logShaderExport(
-      packName: pName,
-      format: 'mcpack',
-      byteSize: _generatedPackBytes?.length,
+    final pName = sanitizeMcpackFileName(
+      _generatedPackName ?? _config.packName,
+    );
+    unawaited(
+      AnalyticsService.logShaderExport(
+        packName: pName,
+        format: 'mcpack',
+        byteSize: _generatedPackBytes?.length,
+      ),
     );
     try {
       if (kIsWeb) {
@@ -476,9 +562,13 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
           );
           _snack('Saved: $pName');
         } catch (e) {
-          final tp = await getNativeTempPath();
-          await writeNativeFile('$tp/$pName', _generatedPackBytes!);
-          _snack('Saved to: $tp/$pName');
+          _snack(
+            UserShaderStore.formatStorageError(
+              e,
+              prefix: 'Could not save to Downloads — use Share instead',
+            ),
+            isError: true,
+          );
         }
       }
     } catch (e) {
@@ -488,14 +578,17 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
 
   Future<void> _openWithMinecraft() async {
     if (_generatedPackBytes == null) return;
-    final pName = _generatedPackName ?? 'piglix_shader.mcpack';
-    AnalyticsService.logOpenWithMinecraft(packName: pName);
+    final pName = sanitizeMcpackFileName(
+      _generatedPackName ?? _config.packName,
+    );
+    unawaited(AnalyticsService.logOpenWithMinecraft(packName: pName));
     if (kIsWeb) {
       await _downloadPack();
       return;
     }
     try {
-      final tp = await getNativeTempPath();
+      await cleanupStaleShareTempFiles();
+      final tp = await getShareTempDirPath();
       final path = '$tp/$pName';
       await writeNativeFile(path, _generatedPackBytes!);
       const platform = MethodChannel('com.piglix.shader/launcher');
@@ -508,13 +601,16 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
 
   Future<void> _sharePack() async {
     if (_generatedPackBytes == null) return;
-    final pName = _generatedPackName ?? 'piglix_shader.mcpack';
+    final pName = sanitizeMcpackFileName(
+      _generatedPackName ?? _config.packName,
+    );
     if (kIsWeb) {
       await _downloadPack();
       return;
     }
     try {
-      final tp = await getNativeTempPath();
+      await cleanupStaleShareTempFiles();
+      final tp = await getShareTempDirPath();
       final path = '$tp/$pName';
       await writeNativeFile(path, _generatedPackBytes!);
       const platform = MethodChannel('com.piglix.shader/launcher');
@@ -532,7 +628,7 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
   @override
   Widget build(BuildContext context) {
     const accent = kVVPrimary;
-    final validation = validateConfig(_config);
+    final validation = _validationReport;
     final effectiveIcon =
         _activeLogoBytes ?? widget.uploadedLogoBytes ?? kPiglixLogoBytes;
 
@@ -575,7 +671,9 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                     onPressed: () async {
                       final ok = await _confirmDiscardEdits();
                       if (ok && context.mounted) {
-                        Navigator.of(context).popUntil((route) => route.isFirst);
+                        Navigator.of(
+                          context,
+                        ).popUntil((route) => route.isFirst);
                       }
                     },
                   ),
@@ -610,7 +708,8 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(2),
                             border: Border.all(
-                              color: _activeLogoBytes != null ||
+                              color:
+                                  _activeLogoBytes != null ||
                                       widget.uploadedLogoBytes != null
                                   ? accent
                                   : kVVBorder,
@@ -811,38 +910,14 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
         body: TabBarView(
           controller: _tabController,
           children: [
-            VVSkyTimeTab(
-              config: _config,
-              onConfigChanged: _updateConfig,
-            ),
-            VVLightShadowsTab(
-              config: _config,
-              onConfigChanged: _updateConfig,
-            ),
-            VVFogAirTab(
-              config: _config,
-              onConfigChanged: _updateConfig,
-            ),
-            VVWaterTab(
-              config: _config,
-              onConfigChanged: _updateConfig,
-            ),
-            VVColorMoodTab(
-              config: _config,
-              onConfigChanged: _updateConfig,
-            ),
-            VVBiomesTab(
-              config: _config,
-              onConfigChanged: _updateConfig,
-            ),
-            VVSurfaceTab(
-              config: _config,
-              onConfigChanged: _updateConfig,
-            ),
-            VVPerformanceTab(
-              config: _config,
-              onConfigChanged: _updateConfig,
-            ),
+            VVSkyTimeTab(config: _config, onConfigChanged: _updateConfig),
+            VVLightShadowsTab(config: _config, onConfigChanged: _updateConfig),
+            VVFogAirTab(config: _config, onConfigChanged: _updateConfig),
+            VVWaterTab(config: _config, onConfigChanged: _updateConfig),
+            VVColorMoodTab(config: _config, onConfigChanged: _updateConfig),
+            VVBiomesTab(config: _config, onConfigChanged: _updateConfig),
+            VVSurfaceTab(config: _config, onConfigChanged: _updateConfig),
+            VVPerformanceTab(config: _config, onConfigChanged: _updateConfig),
             VVExportTab(
               config: _config,
               onConfigChanged: _updateConfig,
@@ -852,9 +927,12 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
               generatedPackBytes: _generatedPackBytes,
               generatedPackName: _generatedPackName,
               onExportPack: _generatePack,
-              onDownloadPack: _generatedPackBytes != null ? _downloadPack : null,
-              onOpenInMinecraft:
-                  _generatedPackBytes != null ? _openWithMinecraft : null,
+              onDownloadPack: _generatedPackBytes != null
+                  ? _downloadPack
+                  : null,
+              onOpenInMinecraft: _generatedPackBytes != null
+                  ? _openWithMinecraft
+                  : null,
             ),
           ],
         ),
@@ -898,12 +976,17 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                           children: [
                             Icon(Icons.play_arrow_rounded, color: Colors.black),
                             SizedBox(width: 6),
-                            Text(
-                              'OPEN WITH MINECRAFT',
-                              style: TextStyle(
-                                color: Colors.black,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.6,
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'OPEN WITH MINECRAFT',
+                                  style: TextStyle(
+                                    color: Colors.black,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.6,
+                                  ),
+                                ),
                               ),
                             ),
                           ],
@@ -999,9 +1082,7 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                     onTap: isLastTab
                         ? (validation.isValid ? _generatePack : null)
                         : () => setState(() {
-                            _tabController.animateTo(
-                              _tabController.index + 1,
-                            );
+                            _tabController.animateTo(_tabController.index + 1);
                           }),
                     behavior: HitTestBehavior.opaque,
                     child: VVPixelBox(
@@ -1055,7 +1136,8 @@ class VVCompileProgressDialog extends StatefulWidget {
   final Future<void> Function(
     ValueNotifier<double> progressN,
     ValueNotifier<String> statusN,
-  ) onCompile;
+  )
+  onCompile;
 
   const VVCompileProgressDialog({super.key, required this.onCompile});
 
@@ -1067,11 +1149,17 @@ class VVCompileProgressDialog extends StatefulWidget {
 class _VVCompileProgressDialogState extends State<VVCompileProgressDialog>
     with SingleTickerProviderStateMixin {
   final ValueNotifier<double> progressN = ValueNotifier<double>(0.05);
-  final ValueNotifier<String> statusN =
-      ValueNotifier<String>('Preparing Vibrant Visuals pack...');
+  final ValueNotifier<String> statusN = ValueNotifier<String>(
+    'Preparing Vibrant Visuals pack...',
+  );
   late final AnimationController _animCtrl;
+  late final List<int> _tileRank = _buildShuffledRank();
+  double _visualProgress = 0.05;
+  bool _disableAnimations = false;
   Timer? _tipTimer;
   int _tipIndex = 0;
+
+  static const int _gridSize = 16;
 
   static const List<String> _kMinecraftTips = [
     'Vibrant Visuals shaders run natively on Minecraft Bedrock Render Dragon!',
@@ -1083,13 +1171,47 @@ class _VVCompileProgressDialogState extends State<VVCompileProgressDialog>
     'Mining blocks and compiling Vibrant Visuals archive...',
   ];
 
+  static List<int> _buildShuffledRank() {
+    final total = _gridSize * _gridSize;
+    final order = List<int>.generate(total, (i) => i);
+    order.shuffle(math.Random(DateTime.now().microsecondsSinceEpoch));
+    final rank = List<int>.filled(total, 0);
+    for (var r = 0; r < total; r++) {
+      rank[order[r]] = r;
+    }
+    return rank;
+  }
+
+  void _syncVisualProgress() {
+    final target = progressN.value.clamp(0.0, 1.0);
+    if (target >= 1.0) {
+      _visualProgress = 1.0;
+      return;
+    }
+    if (_disableAnimations) {
+      _visualProgress = target;
+      return;
+    }
+    final ceiling = math.max(target, math.min(0.92, target + 0.16));
+    if (_visualProgress < target) {
+      _visualProgress =
+          (_visualProgress + (target - _visualProgress) * 0.25 + 0.008).clamp(
+            0.0,
+            ceiling,
+          );
+    } else if (_visualProgress < ceiling) {
+      _visualProgress = (_visualProgress + 0.0045).clamp(0.0, ceiling);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _animCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1000),
-    )..repeat();
+      duration: const Duration(milliseconds: 1600),
+    )..addListener(_onTick);
+    progressN.addListener(_onProgressChanged);
 
     _tipTimer = Timer.periodic(const Duration(milliseconds: 2800), (_) {
       if (!mounted) return;
@@ -1102,8 +1224,37 @@ class _VVCompileProgressDialogState extends State<VVCompileProgressDialog>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disable = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (disable != _disableAnimations || (!_animCtrl.isAnimating && !disable)) {
+      _disableAnimations = disable;
+      if (_disableAnimations) {
+        _animCtrl.stop();
+        _visualProgress = progressN.value.clamp(0.0, 1.0);
+      } else if (!_animCtrl.isAnimating) {
+        _animCtrl.repeat();
+      }
+    }
+  }
+
+  void _onTick() {
+    _syncVisualProgress();
+  }
+
+  void _onProgressChanged() {
+    final target = progressN.value.clamp(0.0, 1.0);
+    if (target >= 1.0 || _disableAnimations) {
+      _visualProgress = target;
+    } else if (target > _visualProgress) {
+      _visualProgress = target;
+    }
+  }
+
+  @override
   void dispose() {
     _tipTimer?.cancel();
+    progressN.removeListener(_onProgressChanged);
     _animCtrl.dispose();
     progressN.dispose();
     statusN.dispose();
@@ -1112,177 +1263,228 @@ class _VVCompileProgressDialogState extends State<VVCompileProgressDialog>
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 356),
-          child: VVPixelBox(
-            fillColor: const Color(0xFF111822),
-            borderColor: const Color(0xFF22C55E),
-            borderWidth: 2.0,
-            step: 3.0,
-            hasShadow: true,
-            innerHighlightAlpha: 0.15,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. Center Animated 3D Isometric Minecraft Block & Floating XP Particles
-                Center(
-                  child: SizedBox(
-                    width: 84,
-                    height: 84,
-                    child: AnimatedBuilder(
-                      animation: _animCtrl,
-                      builder: (context, _) => CustomPaint(
-                        painter: _MinecraftBobbingBlockPainter(
-                          animationValue: _animCtrl.value,
+    return PopScope(
+      canPop: false,
+      child: Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 348),
+            child: VVPixelBox(
+              fillColor: kVVSurface,
+              borderColor: kVVPrimary,
+              borderWidth: 2.0,
+              step: 3.0,
+              hasShadow: true,
+              innerHighlightAlpha: 0.14,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. 16x16 Pixel-Tile Creeper Mosaic Canvas (themed emerald on obsidian)
+                  Center(
+                    child: Container(
+                      width: 156,
+                      height: 156,
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: kVVBackground,
+                        border: Border.all(color: kVVBorder, width: 2),
+                        boxShadow: [
+                          BoxShadow(
+                            color: kVVPrimary.withValues(alpha: 0.14),
+                            blurRadius: 14,
+                          ),
+                        ],
+                      ),
+                      child: RepaintBoundary(
+                        child: AnimatedBuilder(
+                          animation: Listenable.merge([_animCtrl, progressN]),
+                          builder: (context, _) {
+                            final effective = _disableAnimations
+                                ? progressN.value.clamp(0.0, 1.0)
+                                : _visualProgress;
+                            return CustomPaint(
+                              painter: _CreeperMosaicPainter(
+                                progress: effective,
+                                tileRank: _tileRank,
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
+                  const SizedBox(height: 14),
 
-                // 2. Minecraft Mojang Heading with Pixel Shadow
-                const Text(
-                  'BUILDING SHADER PACK',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontFamily: 'PixelifySans',
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15.5,
-                    letterSpacing: 0.8,
-                    shadows: [
-                      Shadow(
-                        color: Color(0xFF06090E),
-                        offset: Offset(2, 2),
-                      ),
-                    ],
+                  // 2. Title & Emerald Accent Rule
+                  const Text(
+                    'BUILDING SHADER PACK',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontFamily: 'PixelifySans',
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15.5,
+                      letterSpacing: 0.8,
+                      shadows: [
+                        Shadow(color: Color(0xFF06090E), offset: Offset(2, 2)),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
+                  const SizedBox(height: 5),
+                  Center(
+                    child: Container(
+                      width: 48,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: kVVPrimary,
+                        borderRadius: BorderRadius.circular(1.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: kVVPrimary.withValues(alpha: 0.6),
+                            blurRadius: 4,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
 
-                // Decorative green pixel accent bar
-                Center(
-                  child: Container(
-                    width: 48,
-                    height: 3,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF22C55E),
-                      borderRadius: BorderRadius.circular(1.5),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF22C55E).withValues(alpha: 0.6),
-                          blurRadius: 4,
+                  // 3. 20-Segment Stepped Pixel Progress Bar
+                  RepaintBoundary(
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge([_animCtrl, progressN]),
+                      builder: (context, _) {
+                        final effective = _disableAnimations
+                            ? progressN.value.clamp(0.0, 1.0)
+                            : _visualProgress;
+                        return _MinecraftProgressBar(progress: effective);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // 4. Status + Live Percentage Readout
+                  AnimatedBuilder(
+                    animation: Listenable.merge([
+                      _animCtrl,
+                      progressN,
+                      statusN,
+                    ]),
+                    builder: (context, _) {
+                      final effective = _disableAnimations
+                          ? progressN.value.clamp(0.0, 1.0)
+                          : _visualProgress;
+                      final pct = (effective.clamp(0.0, 1.0) * 100).floor();
+                      final cleanStatus = statusN.value.replaceAll(
+                        RegExp(r'\.+$'),
+                        '',
+                      );
+                      final displayStatus = effective >= 1.0
+                          ? 'Done!'
+                          : cleanStatus;
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '$displayStatus…',
+                              style: const TextStyle(
+                                color: Color(0xFFE2E8F0),
+                                fontFamily: 'PixelifySans',
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12.5,
+                                letterSpacing: 0.4,
+                                shadows: [
+                                  Shadow(
+                                    color: Color(0xFF06090E),
+                                    offset: Offset(1.5, 1.5),
+                                  ),
+                                ],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '$pct%',
+                            style: const TextStyle(
+                              color: Color(0xFF86EFAC),
+                              fontFamily: 'PixelifySans',
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              letterSpacing: 0.5,
+                              shadows: [
+                                Shadow(
+                                  color: Color(0xFF06090E),
+                                  offset: Offset(1.5, 1.5),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 5. Compact Minecraft Tip Box
+                  VVPixelBox(
+                    fillColor: kVVBackground,
+                    borderColor: kVVBorder,
+                    borderWidth: 1.2,
+                    step: 2.0,
+                    hasShadow: false,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(
+                              Icons.lightbulb_rounded,
+                              size: 13,
+                              color: Color(0xFFFBBF24),
+                            ),
+                            SizedBox(width: 5),
+                            Text(
+                              'MINECRAFT TIP',
+                              style: TextStyle(
+                                color: Color(0xFFFBBF24),
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 300),
+                          child: Text(
+                            _kMinecraftTips[_tipIndex],
+                            key: ValueKey<int>(_tipIndex),
+                            style: const TextStyle(
+                              color: Color(0xFFCBD5E1),
+                              fontSize: 11,
+                              height: 1.35,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-
-                // 3. Status text with animated Minecraft trailing dots
-                ValueListenableBuilder<String>(
-                  valueListenable: statusN,
-                  builder: (_, s, _) {
-                    return AnimatedBuilder(
-                      animation: _animCtrl,
-                      builder: (context, _) {
-                        final dotCount = ((_animCtrl.value * 3).floor() % 3) + 1;
-                        final dots = '.' * dotCount;
-                        final clean = s.replaceAll(RegExp(r'\.+$'), '');
-                        return Text(
-                          '$clean$dots',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Color(0xFFFDE047),
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                            letterSpacing: 0.2,
-                            shadows: [
-                              Shadow(
-                                color: Color(0xFF0F172A),
-                                offset: Offset(1, 1),
-                              ),
-                            ],
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        );
-                      },
-                    );
-                  },
-                ),
-                const SizedBox(height: 14),
-
-                // 4. Authentic Minecraft Stepped XP / Loading Bar with Level Number
-                ValueListenableBuilder<double>(
-                  valueListenable: progressN,
-                  builder: (_, p, _) => AnimatedBuilder(
-                    animation: _animCtrl,
-                    builder: (context, _) => _MinecraftProgressBar(
-                      progress: p,
-                      animationValue: _animCtrl.value,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // 5. Authentic Minecraft Bedrock "Tip:" Box
-                VVPixelBox(
-                  fillColor: const Color(0xFF0A0F17),
-                  borderColor: const Color(0xFF1E293B),
-                  borderWidth: 1.2,
-                  step: 2.0,
-                  hasShadow: false,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(
-                            Icons.lightbulb_rounded,
-                            size: 13,
-                            color: Color(0xFFFBBF24),
-                          ),
-                          SizedBox(width: 5),
-                          Text(
-                            'MINECRAFT TIP',
-                            style: TextStyle(
-                              color: Color(0xFFFBBF24),
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 300),
-                        child: Text(
-                          _kMinecraftTips[_tipIndex],
-                          key: ValueKey<int>(_tipIndex),
-                          style: const TextStyle(
-                            color: Color(0xFFCBD5E1),
-                            fontSize: 11,
-                            height: 1.35,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1291,316 +1493,193 @@ class _VVCompileProgressDialogState extends State<VVCompileProgressDialog>
   }
 }
 
-/// Custom painter for an authentic 3D isometric Minecraft Grass Block
-/// that smoothly bobs up and down with dynamic ground shadow and floating XP sparkle particles.
-class _MinecraftBobbingBlockPainter extends CustomPainter {
-  final double animationValue;
+/// 16x16 pixel-tile Creeper mosaic reveal matching the Piglix obsidian & emerald theme.
+class _CreeperMosaicPainter extends CustomPainter {
+  final double progress;
+  final List<int> tileRank;
 
-  _MinecraftBobbingBlockPainter({required this.animationValue});
+  const _CreeperMosaicPainter({required this.progress, required this.tileRank});
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final cy = size.height / 2;
+  static const int _n = 16;
+  static const List<String> _face = [
+    '........',
+    '........',
+    '.XX..XX.',
+    '.XX..XX.',
+    '...XX...',
+    '..XXXX..',
+    '..XXXX..',
+    '..X..X..',
+  ];
 
-    // Bobbing offset (-5px to +5px) & authentic floating tilt
-    final bob = math.sin(animationValue * 2 * math.pi) * 5.0;
-    final tilt = math.sin(animationValue * 2 * math.pi) * 0.045;
-    final blockCy = cy + bob - 4;
+  // Emerald shades matching Piglix Shader Maker's primary palette (#22C55E).
+  static const List<Color> _emeralds = [
+    Color(0xFF22C55E),
+    Color(0xFF16A34A),
+    Color(0xFF4ADE80),
+    Color(0xFF15803D),
+    Color(0xFF34D399),
+  ];
 
-    // 1. Dynamic Ground Shadow (shrinks & fades as block floats higher)
-    final shadowScale = 1.0 - (bob / 12.0);
-    final shadowPaint = Paint()
-      ..color = Colors.black.withValues(alpha: (0.35 * shadowScale).clamp(0.15, 0.45))
-      ..style = PaintingStyle.fill;
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(cx, cy + 26),
-        width: 48 * shadowScale,
-        height: 14 * shadowScale,
-      ),
-      shadowPaint,
-    );
+  static bool _isFace(int x, int y) => _face[y >> 1][x >> 1] == 'X';
 
-    // 2. Floating XP / Sparkle Particles (8 floating particles)
-    const particleColors = [
-      Color(0xFF34D399),
-      Color(0xFF86EFAC),
-      Color(0xFFFBBF24),
-      Color(0xFF38BDF8),
-    ];
-
-    for (int i = 0; i < 8; i++) {
-      final pPhase = (animationValue + (i * 0.125)) % 1.0;
-      final px = cx + math.cos(i * 0.785) * (26.0 + i * 2.0) + math.sin(pPhase * 2 * math.pi) * 3.0;
-      final py = (blockCy + 16.0) - (pPhase * 44.0);
-      final pAlpha = (math.sin(pPhase * math.pi) * 0.9).clamp(0.0, 1.0);
-      final pColor = particleColors[i % particleColors.length].withValues(alpha: pAlpha);
-
-      final pSize = 3.0 + (i % 2) * 1.5;
-      final pPaint = Paint()..color = pColor;
-      canvas.drawRect(
-        Rect.fromCenter(center: Offset(px, py), width: pSize, height: pSize),
-        pPaint,
-      );
-    }
-
-    // 3. 3D Isometric Grass Block with authentic floating item tilt
-    canvas.save();
-    canvas.translate(cx, blockCy);
-    canvas.rotate(tilt);
-    canvas.translate(-cx, -blockCy);
-
-    const double s = 42.0;
-    const double w2 = s * 0.46; // half-width
-    const double h2 = s * 0.25; // isometric pitch
-
-    final edgeOutline = Paint()
-      ..color = const Color(0xFF140F0A)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
-      ..strokeJoin = StrokeJoin.miter;
-
-    // A. Top green grass face (Isometric Rhombus)
-    final topFace = Path()
-      ..moveTo(cx, blockCy - s * 0.38)
-      ..lineTo(cx + w2, blockCy - s * 0.38 + h2)
-      ..lineTo(cx, blockCy - s * 0.38 + 2 * h2)
-      ..lineTo(cx - w2, blockCy - s * 0.38 + h2)
-      ..close();
-    canvas.drawPath(topFace, Paint()..color = const Color(0xFF4EA32A));
-    canvas.drawPath(topFace, edgeOutline);
-
-    // Top grass texture pixel flecks
-    final fleckLight = Paint()..color = const Color(0xFF6DCB3C);
-    final fleckDark = Paint()..color = const Color(0xFF347A18);
-    canvas.drawRect(Rect.fromLTWH(cx - 7, blockCy - 12, 5, 3), fleckLight);
-    canvas.drawRect(Rect.fromLTWH(cx + 4, blockCy - 15, 6, 3), fleckLight);
-    canvas.drawRect(Rect.fromLTWH(cx - 11, blockCy - 7, 5, 3), fleckDark);
-    canvas.drawRect(Rect.fromLTWH(cx + 2, blockCy - 7, 5, 3), fleckDark);
-
-    // B. Left dirt face (shaded 85%)
-    final leftFace = Path()
-      ..moveTo(cx - w2, blockCy - s * 0.38 + h2)
-      ..lineTo(cx, blockCy - s * 0.38 + 2 * h2)
-      ..lineTo(cx, blockCy + s * 0.38)
-      ..lineTo(cx - w2, blockCy + s * 0.38 - h2)
-      ..close();
-    canvas.drawPath(leftFace, Paint()..color = const Color(0xFF6E4D30));
-    canvas.drawPath(leftFace, edgeOutline);
-
-    // Left dirt pebbles
-    final pebbleLight = Paint()..color = const Color(0xFF8F6845);
-    final pebbleDark = Paint()..color = const Color(0xFF48301B);
-    canvas.drawRect(Rect.fromLTWH(cx - 14, blockCy + 4, 4, 4), pebbleLight);
-    canvas.drawRect(Rect.fromLTWH(cx - 7, blockCy + 9, 4, 3), pebbleDark);
-    canvas.drawRect(Rect.fromLTWH(cx - 12, blockCy + 14, 3, 3), pebbleDark);
-
-    // C. Right dirt face (shaded 65%)
-    final rightFace = Path()
-      ..moveTo(cx, blockCy - s * 0.38 + 2 * h2)
-      ..lineTo(cx + w2, blockCy - s * 0.38 + h2)
-      ..lineTo(cx + w2, blockCy + s * 0.38 - h2)
-      ..lineTo(cx, blockCy + s * 0.38)
-      ..close();
-    canvas.drawPath(rightFace, Paint()..color = const Color(0xFF563B23));
-    canvas.drawPath(rightFace, edgeOutline);
-
-    // Right dirt pebbles
-    canvas.drawRect(Rect.fromLTWH(cx + 8, blockCy + 6, 4, 4), pebbleDark);
-    canvas.drawRect(Rect.fromLTWH(cx + 4, blockCy + 13, 4, 3), pebbleLight);
-    canvas.drawRect(Rect.fromLTWH(cx + 12, blockCy + 11, 3, 3), pebbleDark);
-
-    // D. Stepped voxel grass overhang fringe hanging down both sides
-    final overLeft = Path()
-      ..moveTo(cx - w2, blockCy - s * 0.38 + h2)
-      ..lineTo(cx, blockCy - s * 0.38 + 2 * h2)
-      ..lineTo(cx, blockCy - s * 0.38 + 2 * h2 + 6)
-      ..lineTo(cx - 7, blockCy - s * 0.38 + 2 * h2 + 6)
-      ..lineTo(cx - 7, blockCy - s * 0.38 + 2 * h2 + 3)
-      ..lineTo(cx - 14, blockCy - s * 0.38 + 2 * h2 + 3)
-      ..lineTo(cx - 14, blockCy - s * 0.38 + 2 * h2 + 6)
-      ..lineTo(cx - w2, blockCy - s * 0.38 + h2 + 6)
-      ..close();
-    canvas.drawPath(overLeft, Paint()..color = const Color(0xFF3F8A1E));
-    canvas.drawPath(overLeft, edgeOutline);
-
-    final overRight = Path()
-      ..moveTo(cx, blockCy - s * 0.38 + 2 * h2)
-      ..lineTo(cx + w2, blockCy - s * 0.38 + h2)
-      ..lineTo(cx + w2, blockCy - s * 0.38 + h2 + 6)
-      ..lineTo(cx + 14, blockCy - s * 0.38 + 2 * h2 + 6)
-      ..lineTo(cx + 14, blockCy - s * 0.38 + 2 * h2 + 3)
-      ..lineTo(cx + 7, blockCy - s * 0.38 + 2 * h2 + 3)
-      ..lineTo(cx + 7, blockCy - s * 0.38 + 2 * h2 + 6)
-      ..lineTo(cx, blockCy - s * 0.38 + 2 * h2 + 6)
-      ..close();
-    canvas.drawPath(overRight, Paint()..color = const Color(0xFF337016));
-    canvas.drawPath(overRight, edgeOutline);
-
-    canvas.restore();
+  static double _hash(int i) {
+    final s = math.sin(i * 127.1) * 43758.5453;
+    return s - s.floorToDouble();
   }
 
   @override
-  bool shouldRepaint(covariant _MinecraftBobbingBlockPainter oldDelegate) =>
-      oldDelegate.animationValue != animationValue;
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF060A10),
+    );
+
+    final cellW = size.width / _n;
+    final cellH = size.height / _n;
+    final done = (progress.clamp(0.0, 1.0) * (_n * _n)).floor();
+
+    final tilePaint = Paint()..style = PaintingStyle.fill;
+    final shadePaint = Paint()..color = Colors.black.withValues(alpha: 0.16);
+    final gridPaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.35)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+
+    for (var y = 0; y < _n; y++) {
+      for (var x = 0; x < _n; x++) {
+        final i = y * _n + x;
+        final px = x * cellW;
+        final py = y * cellH;
+        final rect = Rect.fromLTWH(px, py, cellW, cellH);
+        final r = tileRank[i];
+        final isFace = _isFace(x, y);
+
+        if (r < done) {
+          if (isFace) {
+            tilePaint.color = const Color(0xFF05080D);
+            canvas.drawRect(rect, tilePaint);
+          } else {
+            final shadeIdx = (_hash(i) * _emeralds.length).floor();
+            tilePaint.color = _emeralds[shadeIdx];
+            canvas.drawRect(rect, tilePaint);
+            canvas.drawRect(
+              Rect.fromLTWH(
+                px,
+                py + cellH - math.max(2.0, cellH * 0.16),
+                cellW,
+                math.max(2.0, cellH * 0.16),
+              ),
+              shadePaint,
+            );
+          }
+          final delta = done - r;
+          if (delta < 6) {
+            final flashAlpha = (0.50 - delta * 0.08).clamp(0.0, 0.50);
+            tilePaint.color = Colors.white.withValues(alpha: flashAlpha);
+            canvas.drawRect(rect, tilePaint);
+          }
+        } else {
+          tilePaint.color = isFace
+              ? const Color(0xFF0A1019)
+              : const Color(0xFF131D2B);
+          canvas.drawRect(rect, tilePaint);
+        }
+
+        canvas.drawRect(
+          Rect.fromLTWH(px + 0.4, py + 0.4, cellW - 0.8, cellH - 0.8),
+          gridPaint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CreeperMosaicPainter oldDelegate) {
+    final oldDone = (oldDelegate.progress.clamp(0.0, 1.0) * (_n * _n)).floor();
+    final newDone = (progress.clamp(0.0, 1.0) * (_n * _n)).floor();
+    return oldDone != newDone || !identical(oldDelegate.tileRank, tileRank);
+  }
 }
 
-/// The Authentic Minecraft Stepped XP / Loading Bar with Level Percentage
+/// 20-segment beveled emerald pixel loading bar matching the app theme.
 class _MinecraftProgressBar extends StatelessWidget {
   final double progress;
-  final double animationValue;
 
-  const _MinecraftProgressBar({
-    required this.progress,
-    required this.animationValue,
-  });
+  const _MinecraftProgressBar({required this.progress});
 
   @override
   Widget build(BuildContext context) {
-    final pct = (progress.clamp(0.0, 1.0) * 100).round();
-
-    return Column(
-      children: [
-        Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            // Stepped Beveled Minecraft Bar
-            SizedBox(
-              height: 18,
-              width: double.infinity,
-              child: CustomPaint(
-                painter: _MinecraftProgressBarPainter(
-                  progress: progress,
-                  animationValue: animationValue,
-                ),
-              ),
-            ),
-
-            // Minecraft XP Level Number right on the bar with 4-way drop shadow
-            Positioned(
-              top: -6,
-              child: Text(
-                '$pct%',
-                style: const TextStyle(
-                  color: Color(0xFF86EFAC),
-                  fontFamily: 'PixelifySans',
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                  letterSpacing: 0.5,
-                  shadows: [
-                    Shadow(color: Colors.black, offset: Offset(-1.5, -1.5)),
-                    Shadow(color: Colors.black, offset: Offset(1.5, -1.5)),
-                    Shadow(color: Colors.black, offset: Offset(1.5, 1.5)),
-                    Shadow(color: Colors.black, offset: Offset(-1.5, 1.5)),
-                    Shadow(color: Colors.black, offset: Offset(0, 2)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
+    return SizedBox(
+      height: 18,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _MinecraftProgressBarPainter(progress: progress),
+      ),
     );
   }
 }
 
-/// Custom painter for the stepped, beveled Minecraft Bedrock XP Loading Bar
 class _MinecraftProgressBarPainter extends CustomPainter {
   final double progress;
-  final double animationValue;
 
-  _MinecraftProgressBarPainter({
-    required this.progress,
-    required this.animationValue,
-  });
+  const _MinecraftProgressBarPainter({required this.progress});
+
+  static const int _segments = 20;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = Rect.fromLTWH(0, 0, size.width, size.height);
+    // 1. Dark frame + slate pixel border
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF060A10),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(1, 1, size.width - 2, size.height - 2),
+      Paint()
+        ..color = kVVBorder
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
 
-    // 1. Outer 2px solid black border
-    canvas.drawRect(r, Paint()..color = const Color(0xFF080C12));
+    const pad = 3.5;
+    const gap = 2.0;
+    final innerW = size.width - pad * 2;
+    final segW = (innerW - gap * (_segments - 1)) / _segments;
+    final segH = size.height - pad * 2;
+    final litCount = (progress.clamp(0.0, 1.0) * _segments).floor();
 
-    // 2. Beveled inner border (shadow top/left, highlight bottom/right)
-    final innerR = Rect.fromLTWH(1.5, 1.5, size.width - 3.0, size.height - 3.0);
-    canvas.drawRect(innerR, Paint()..color = const Color(0xFF141A24));
+    final unlitPaint = Paint()..color = const Color(0xFF131D2B);
+    final bodyPaint = Paint()..color = kVVPrimary;
+    final hiPaint = Paint()..color = const Color(0xFF86EFAC);
+    final loPaint = Paint()..color = const Color(0xFF15803D);
 
-    // Channel base (deep empty bedrock)
-    final channelR = Rect.fromLTWH(3.0, 3.0, size.width - 6.0, size.height - 6.0);
-    canvas.drawRect(channelR, Paint()..color = const Color(0xFF0B0F15));
-
-    final clampedP = progress.clamp(0.0, 1.0);
-    final fillW = (size.width - 6.0) * clampedP;
-
-    if (fillW > 0) {
-      canvas.save();
-      canvas.clipRect(Rect.fromLTWH(3.0, 3.0, fillW, size.height - 6.0));
-
-      // Emerald soft glow beneath
-      final glowAlpha = (0.22 + 0.12 * math.sin(animationValue * 2 * math.pi)).clamp(0.08, 0.38);
-      final glowPaint = Paint()
-        ..color = const Color(0xFF22C55E).withValues(alpha: glowAlpha)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
-      canvas.drawRect(Rect.fromLTWH(3.0, 3.0, fillW, size.height - 6.0), glowPaint);
-
-      // 3. Authentic Minecraft 3-band Emerald Green Bar:
-      // Top 3px highlight
-      canvas.drawRect(
-        Rect.fromLTWH(3.0, 3.0, fillW, 3.0),
-        Paint()..color = const Color(0xFF86EFAC),
-      );
-      // Mid 6px body
-      canvas.drawRect(
-        Rect.fromLTWH(3.0, 6.0, fillW, 6.0),
-        Paint()..color = const Color(0xFF22C55E),
-      );
-      // Bottom 3px shadow
-      canvas.drawRect(
-        Rect.fromLTWH(3.0, 12.0, fillW, 3.0),
-        Paint()..color = const Color(0xFF15803D),
-      );
-
-      // 4. Vertical pixel tick dividers every 14px (Minecraft XP notches)
-      final tickPaint = Paint()..color = const Color(0xFF0E5E2B);
-      for (double x = 3.0 + 14.0; x < 3.0 + fillW; x += 14.0) {
-        canvas.drawRect(Rect.fromLTWH(x, 3.0, 1.2, size.height - 6.0), tickPaint);
+    for (var i = 0; i < _segments; i++) {
+      final x = pad + i * (segW + gap);
+      final segRect = Rect.fromLTWH(x, pad, segW, segH);
+      if (i < litCount) {
+        canvas.drawRect(segRect, bodyPaint);
+        canvas.drawRect(Rect.fromLTWH(x, pad, segW, 2.5), hiPaint);
+        canvas.drawRect(Rect.fromLTWH(x, pad + segH - 2.5, segW, 2.5), loPaint);
+      } else {
+        canvas.drawRect(segRect, unlitPaint);
       }
-
-      // 5. Sweeping gleam / enchantment sheen across the filled portion
-      final gleamX = 3.0 + ((animationValue * (size.width + 40.0)) - 30.0);
-      final gleamPaint = Paint()
-        ..shader = LinearGradient(
-          colors: [
-            Colors.white.withValues(alpha: 0.0),
-            Colors.white.withValues(alpha: 0.35),
-            Colors.white.withValues(alpha: 0.0),
-          ],
-        ).createShader(Rect.fromLTWH(gleamX, 3.0, 24.0, size.height - 6.0));
-      canvas.drawRect(
-        Rect.fromLTWH(gleamX, 3.0, 24.0, size.height - 6.0),
-        gleamPaint,
-      );
-
-      canvas.restore();
     }
   }
 
   @override
-  bool shouldRepaint(covariant _MinecraftProgressBarPainter oldDelegate) =>
-      oldDelegate.progress != progress ||
-      oldDelegate.animationValue != animationValue;
+  bool shouldRepaint(covariant _MinecraftProgressBarPainter oldDelegate) {
+    final oldLit = (oldDelegate.progress.clamp(0.0, 1.0) * _segments).floor();
+    final newLit = (progress.clamp(0.0, 1.0) * _segments).floor();
+    return oldLit != newLit;
+  }
 }
 
 class _RenameShaderDialog extends StatefulWidget {
   final String initialName;
   final ValueChanged<String> onSave;
 
-  const _RenameShaderDialog({
-    required this.initialName,
-    required this.onSave,
-  });
+  const _RenameShaderDialog({required this.initialName, required this.onSave});
 
   @override
   State<_RenameShaderDialog> createState() => _RenameShaderDialogState();

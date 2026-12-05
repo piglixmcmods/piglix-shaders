@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' show Color;
 import 'performance_tiers.dart';
 import 'vv_biomes.dart';
 import 'vv_config.dart';
+import 'vv_import.dart' show stripJsonc;
 import 'vv_vanilla_biomes_templates.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -16,7 +17,6 @@ int _g(Color c) => (c.toARGB32() >> 8) & 0xFF;
 int _b(Color c) => c.toARGB32() & 0xFF;
 
 List<int> _rgb(Color c) => <int>[_r(c), _g(c), _b(c)];
-
 
 String _hex(Color c) =>
     '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
@@ -43,13 +43,8 @@ List<double> _clampVec3(List<double> v, double lo, double hi) {
   return [_round4(x), _round4(y), _round4(z)];
 }
 
-/// Strips JSONC `/* ... */` block comments, `// ...` line comments, and trailing commas.
-String _cleanJsonc(String raw) {
-  var s = raw.replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '');
-  s = s.replaceAll(RegExp(r'(?<!:)//[^\n]*'), '');
-  s = s.replaceAll(RegExp(r',\s*([}\]])'), r'$1');
-  return s;
-}
+/// Strips JSONC comments and trailing commas using the shared state-machine parser.
+String _cleanJsonc(String raw) => stripJsonc(raw);
 
 void _putJson(Map<String, ArchiveFile> fileMap, String key, Object data) {
   final bytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(data));
@@ -258,25 +253,30 @@ Map<String, dynamic> generateAtmospherics(
     if (t <= 0.16) {
       rVal = a.rayleighNoon;
     } else if (t < 0.215) {
-      rVal = a.rayleighNoon +
+      rVal =
+          a.rayleighNoon +
           (a.rayleighSunset - a.rayleighNoon) * ((t - 0.16) / 0.055);
     } else if (t <= 0.25) {
       rVal = a.rayleighSunset;
     } else if (t < 0.30) {
-      rVal = a.rayleighSunset +
+      rVal =
+          a.rayleighSunset +
           (a.rayleighNight - a.rayleighSunset) * ((t - 0.25) / 0.05);
     } else if (t <= 0.694) {
       rVal = a.rayleighNight;
     } else if (t < 0.74) {
-      rVal = a.rayleighNight +
+      rVal =
+          a.rayleighNight +
           (a.rayleighSunrise - a.rayleighNight) * ((t - 0.694) / 0.046);
     } else if (t <= 0.77) {
       rVal = a.rayleighSunrise;
     } else if (t < 0.80) {
-      rVal = a.rayleighSunrise +
+      rVal =
+          a.rayleighSunrise +
           (a.rayleighNoon * 1.15 - a.rayleighSunrise) * ((t - 0.77) / 0.03);
     } else if (t < 0.827) {
-      rVal = a.rayleighNoon * 1.15 +
+      rVal =
+          a.rayleighNoon * 1.15 +
           (a.rayleighNoon - a.rayleighNoon * 1.15) * ((t - 0.80) / 0.027);
     } else {
       rVal = a.rayleighNoon;
@@ -288,7 +288,8 @@ Map<String, dynamic> generateAtmospherics(
     if (t <= 0.16) {
       smVal = a.sunGlowNoon;
     } else if (t < 0.25) {
-      smVal = a.sunGlowNoon +
+      smVal =
+          a.sunGlowNoon +
           (a.sunGlowSunset - a.sunGlowNoon) * ((t - 0.16) / 0.09);
     } else if (t <= 0.25) {
       smVal = a.sunGlowSunset;
@@ -301,7 +302,8 @@ Map<String, dynamic> generateAtmospherics(
     } else if (t <= 0.75) {
       smVal = a.sunGlowSunrise;
     } else if (t < 0.827) {
-      smVal = a.sunGlowSunrise +
+      smVal =
+          a.sunGlowSunrise +
           (a.sunGlowNoon - a.sunGlowSunrise) * ((t - 0.75) / 0.077);
     } else {
       smVal = a.sunGlowNoon;
@@ -328,7 +330,8 @@ Map<String, dynamic> generateAtmospherics(
     if (t <= 0.16) {
       sgVal = a.sunGlareNoon;
     } else if (t < 0.215) {
-      sgVal = a.sunGlareNoon +
+      sgVal =
+          a.sunGlareNoon +
           (a.sunGlareSunset - a.sunGlareNoon) * ((t - 0.16) / 0.055);
     } else if (t <= 0.295) {
       sgVal = a.sunGlareSunset;
@@ -515,8 +518,9 @@ Map<String, dynamic> generateLighting(
     if (entry.value == 0.0) {
       sunIlluminance[entry.key] = 0.0;
     } else {
-      sunIlluminance[entry.key] =
-          _round4(_clamp(entry.value * mult, 0.01, 200000.0));
+      sunIlluminance[entry.key] = _round4(
+        _clamp(entry.value * mult, 0.01, 200000.0),
+      );
     }
   }
 
@@ -524,8 +528,9 @@ Map<String, dynamic> generateLighting(
   final sunsetRgb = _rgb(l.sunColorSunset);
   final sunriseRgb = _rgb(l.sunColorSunrise);
   final nightRgb = _rgb(l.nightMoonColor);
-  final formatVersion =
-      cfg.exportTarget == VVExportTarget.modern ? '1.26.0' : '1.21.80';
+  final formatVersion = cfg.exportTarget == VVExportTarget.modern
+      ? '1.26.0'
+      : '1.21.80';
 
   return {
     'format_version': formatVersion,
@@ -553,8 +558,9 @@ Map<String, dynamic> generateLighting(
             'illuminance': _round4(_clamp(l.moonIlluminance, 0.0, 20.0)),
             'color': _rgb(l.moonColor),
           },
-          'orbital_offset_degrees':
-              _round4(_clamp(l.orbitalOffsetDegrees, -90.0, 90.0)),
+          'orbital_offset_degrees': _round4(
+            _clamp(l.orbitalOffsetDegrees, 0.0, 359.98),
+          ),
         },
         'flash': {
           'illuminance': _round4(_clamp(l.flashIlluminance, 0.0, 20000.0)),
@@ -568,9 +574,7 @@ Map<String, dynamic> generateLighting(
         'illuminance': _round4(_clamp(l.ambientIlluminance, 0.0, 5.0)),
         'color': _rgb(l.ambientColor),
       },
-      'sky': {
-        'intensity': _round4(_clamp(l.skyIntensity, 0.1, 1.0)),
-      },
+      'sky': {'intensity': _round4(_clamp(l.skyIntensity, 0.1, 1.0))},
     },
   };
 }
@@ -655,8 +659,9 @@ Map<String, dynamic> generateDimensionLighting(
       break;
   }
 
-  final formatVersion =
-      cfg.exportTarget == VVExportTarget.modern ? '1.26.0' : '1.21.80';
+  final formatVersion = cfg.exportTarget == VVExportTarget.modern
+      ? '1.26.0'
+      : '1.21.80';
 
   return {
     'format_version': formatVersion,
@@ -668,16 +673,10 @@ Map<String, dynamic> generateDimensionLighting(
             'illuminance': {'0.0': sunLux, '1.0': sunLux},
             'color': {'0.0': sunColor, '1.0': sunColor},
           },
-          'moon': {
-            'illuminance': moonLux,
-            'color': moonColor,
-          },
+          'moon': {'illuminance': moonLux, 'color': moonColor},
           'orbital_offset_degrees': offset,
         },
-        'flash': {
-          'illuminance': flashLux,
-          'color': flashColor,
-        },
+        'flash': {'illuminance': flashLux, 'color': flashColor},
       },
       'emissive': {'desaturation': emissiveDesat},
       'ambient': {'illuminance': ambientLux, 'color': ambientColor},
@@ -700,18 +699,23 @@ Map<String, dynamic> generateLocalLighting(VVShaderConfig cfg) {
       final lt = isArea
           ? 'static_light'
           : ((lightType == 'static_light') ? 'static_light' : 'point_light');
-      settings[block] = {
-        'light_color': hex,
-        'light_type': lt,
-      };
+      settings[block] = {'light_color': hex, 'light_type': lt};
     }
   }
 
   addGroup(LightingConfig.torchBlocks, l.torches.color, l.torches.lightType);
-  addGroup(LightingConfig.lanternBlocks, l.lanterns.color, l.lanterns.lightType);
+  addGroup(
+    LightingConfig.lanternBlocks,
+    l.lanterns.color,
+    l.lanterns.lightType,
+  );
   addGroup(LightingConfig.soulBlocks, l.soulFire.color, l.soulFire.lightType);
   if (l.syncMysticToSoul) {
-    addGroup(LightingConfig.mysticBlocks, l.soulFire.color, l.soulFire.lightType);
+    addGroup(
+      LightingConfig.mysticBlocks,
+      l.soulFire.color,
+      l.soulFire.lightType,
+    );
   }
   addGroup(LightingConfig.candleBlocks, l.candles.color, l.candles.lightType);
   addGroup(
@@ -736,18 +740,12 @@ Map<String, dynamic> generateShadows(VVShaderConfig cfg) {
   final texel = cfg.lighting.shadowTexelSize.clamp(1, 1024);
   return {
     'format_version': '1.21.80',
-    'minecraft:shadow_settings': {
-      'shadow_style': style,
-      'texel_size': texel,
-    },
+    'minecraft:shadow_settings': {'shadow_style': style, 'texel_size': texel},
   };
 }
 
 /// Generates a `fogs/<preset>.json` (`format_version: "1.21.90"` Experimental).
-Map<String, dynamic> generateFog(
-  VVShaderConfig cfg,
-  String fogPresetKey,
-) {
+Map<String, dynamic> generateFog(VVShaderConfig cfg, String fogPresetKey) {
   final f = cfg.fog;
   final airStart = _round4(_clamp(f.airFogStart, 0.05, 0.98));
   final airEnd = _round4(_clamp(f.airFogEnd, airStart + 0.01, 1.0));
@@ -877,9 +875,15 @@ Map<String, dynamic> generateFog(
 
   final airDensityMag = (volMaxDensity / 0.05).clamp(0.04, 5.0);
   final airScattering = [
-    _round4(_clamp(f.hazeScatteringColor.r * 0.02 * airDensityMag, 0.0001, 0.1)),
-    _round4(_clamp(f.hazeScatteringColor.g * 0.02 * airDensityMag, 0.0001, 0.1)),
-    _round4(_clamp(f.hazeScatteringColor.b * 0.02 * airDensityMag, 0.0001, 0.1)),
+    _round4(
+      _clamp(f.hazeScatteringColor.r * 0.02 * airDensityMag, 0.0001, 0.1),
+    ),
+    _round4(
+      _clamp(f.hazeScatteringColor.g * 0.02 * airDensityMag, 0.0001, 0.1),
+    ),
+    _round4(
+      _clamp(f.hazeScatteringColor.b * 0.02 * airDensityMag, 0.0001, 0.1),
+    ),
   ];
 
   return {
@@ -921,10 +925,7 @@ Map<String, dynamic> generateFog(
       'volumetric': {
         'density': {
           'air': airDensityBlock,
-          'water': {
-            'max_density': uwVolDensity,
-            'uniform': true,
-          },
+          'water': {'max_density': uwVolDensity, 'uniform': true},
         },
         'media_coefficients': {
           'air': {
@@ -980,8 +981,7 @@ Map<String, dynamic> generateWater(
   waterSettings['particle_concentrations'] = {
     'cdom': _round4(_clamp(preset.cdom, 0.0, 15.0)),
     'chlorophyll': _round4(_clamp(preset.chlorophyll, 0.0, 10.0)),
-    'suspended_sediment':
-        _round4(_clamp(preset.suspendedSediment, 0.0, 300.0)),
+    'suspended_sediment': _round4(_clamp(preset.suspendedSediment, 0.0, 300.0)),
   };
   waterSettings['caustics'] = {
     'enabled': causticsEnabled,
@@ -999,8 +999,9 @@ Map<String, dynamic> generateWater(
     'speed': _round4(_clamp(preset.wavesSpeed, 0.01, 10.0)),
     'pull': _round4(_clamp(preset.wavesPull, -1.0, 1.0)),
     'mix': _round4(_clamp(preset.wavesMix, 0.0, 1.0)),
-    'frequency_scaling':
-        _round4(_clamp(preset.wavesFrequencyScaling, 0.0, 2.0)),
+    'frequency_scaling': _round4(
+      _clamp(preset.wavesFrequencyScaling, 0.0, 2.0),
+    ),
     'speed_scaling': _round4(_clamp(preset.wavesSpeedScaling, 0.0, 2.0)),
     'direction_increment': preset.wavesDirectionIncrement.clamp(0, 360),
     'shape': _round4(_clamp(preset.wavesShape, 1.0, 10.0)),
@@ -1061,9 +1062,7 @@ Map<String, dynamic> generateColorGrading(
           'temperature': _round4(_clamp(cg.temperature, 1000.0, 15000.0)),
         },
       },
-      'tone_mapping': {
-        'operator': op,
-      },
+      'tone_mapping': {'operator': op},
     },
   };
 }
@@ -1120,7 +1119,8 @@ Map<String, dynamic> generateClientBiome(
   final defaultOverworldCg = cfg.activeMood == 'dynamic'
       ? 'color_grading'
       : 'mood_${cfg.activeMood}';
-  final baseCg = (biome.dimension == BiomeDimension.overworld &&
+  final baseCg =
+      (biome.dimension == BiomeDimension.overworld &&
           biome.defaultColorGradingPreset == 'color_grading')
       ? defaultOverworldCg
       : biome.defaultColorGradingPreset;
@@ -1132,13 +1132,12 @@ Map<String, dynamic> generateClientBiome(
   final lightId = cfg.namespacedId(
     ov.lightingPreset ?? biome.defaultLightingPreset,
   );
-  final waterId = cfg.namespacedId(
-    ov.waterPreset ?? biome.defaultWaterPreset,
-  );
+  final waterId = cfg.namespacedId(ov.waterPreset ?? biome.defaultWaterPreset);
   final fogId = cfg.namespacedId(ov.fogPreset ?? biome.defaultFogPreset);
 
   // Template resolution: passed baseTemplate -> embedded Mojang bedrock-samples template
-  final rawTemplate = baseTemplate ??
+  final rawTemplate =
+      baseTemplate ??
       (kMojangVanillaBiomeTemplates[biome.id] as Map<String, dynamic>?);
 
   Map<String, dynamic> components;
@@ -1167,12 +1166,8 @@ Map<String, dynamic> generateClientBiome(
   components['minecraft:lighting_identifier'] = {
     'lighting_identifier': lightId,
   };
-  components['minecraft:water_identifier'] = {
-    'water_identifier': waterId,
-  };
-  components['minecraft:fog_appearance'] = {
-    'fog_identifier': fogId,
-  };
+  components['minecraft:water_identifier'] = {'water_identifier': waterId};
+  components['minecraft:fog_appearance'] = {'fog_identifier': fogId};
 
   // 2. User overrides (sky_color, water_appearance, grass/foliage, precipitation)
   if (ov.skyColor != null) {
@@ -1183,7 +1178,9 @@ Map<String, dynamic> generateClientBiome(
     if (biome.dimension != BiomeDimension.overworld &&
         !components.containsKey('minecraft:sky_color') &&
         biome.defaultSkyColor != const Color(0xFF000000)) {
-      components['minecraft:sky_color'] = {'sky_color': _hex(biome.defaultSkyColor)};
+      components['minecraft:sky_color'] = {
+        'sky_color': _hex(biome.defaultSkyColor),
+      };
     }
   }
 
@@ -1199,8 +1196,7 @@ Map<String, dynamic> generateClientBiome(
     existingWater['surface_color'] = _hex(waterColor);
   }
   if (waterOpacity != null) {
-    existingWater['surface_opacity'] =
-        _round4(_clamp(waterOpacity, 0.0, 1.0));
+    existingWater['surface_opacity'] = _round4(_clamp(waterOpacity, 0.0, 1.0));
   }
   components['minecraft:water_appearance'] = existingWater;
 
@@ -1254,8 +1250,9 @@ Map<String, dynamic> generateManifest(
   String moduleUuid, {
   List<Map<String, dynamic>>? subpacks,
 }) {
-  final cleanName =
-      cfg.packName.trim().isEmpty ? 'Piglix Shader' : cfg.packName.trim();
+  final cleanName = cfg.packName.trim().isEmpty
+      ? 'Piglix Shader'
+      : cfg.packName.trim();
   final cleanDesc = cfg.packDescription.trim().isEmpty
       ? 'Piglix Vibrant Visuals · Bedrock Deferred PBR Shader'
       : cfg.packDescription.trim();
@@ -1274,11 +1271,7 @@ Map<String, dynamic> generateManifest(
       'min_engine_version': minEngineVersion,
     },
     'modules': [
-      {
-        'type': 'resources',
-        'uuid': moduleUuid,
-        'version': version,
-      },
+      {'type': 'resources', 'uuid': moduleUuid, 'version': version},
     ],
     'capabilities': ['pbr'],
   };
@@ -1405,11 +1398,7 @@ Map<String, List<int>> _generateTierJsonFiles(
     final rel = 'biomes/${biome.id}.client_biome.json';
     put(
       rel,
-      generateClientBiome(
-        biome,
-        cfg,
-        baseTemplate: baseBiomeTemplates?[rel],
-      ),
+      generateClientBiome(biome, cfg, baseTemplate: baseBiomeTemplates?[rel]),
     );
   }
 
@@ -1489,8 +1478,9 @@ Archive buildArchive(
     }
     if (name.startsWith('biomes/') && name.endsWith('.client_biome.json')) {
       try {
-        final decoded = json.decode(utf8.decode(file.content as List<int>))
-            as Map<String, dynamic>;
+        final decoded =
+            json.decode(utf8.decode(file.content as List<int>))
+                as Map<String, dynamic>;
         baseBiomeTemplates[name] = decoded;
       } catch (_) {}
       if (!knownBiomeNames.contains(name)) {
@@ -1583,7 +1573,11 @@ Archive buildArchive(
   );
 
   for (final entry in rootJsonFiles.entries) {
-    fileMap[entry.key] = ArchiveFile(entry.key, entry.value.length, entry.value);
+    fileMap[entry.key] = ArchiveFile(
+      entry.key,
+      entry.value.length,
+      entry.value,
+    );
   }
 
   // Preserve extra/newer biomes from base pack so they keep vanilla looks (Rule 23)
@@ -1615,11 +1609,15 @@ Archive buildArchive(
       final isLow = tier == PerformanceTier.low;
       for (final entry in tierFiles.entries) {
         final rootBytes = rootJsonFiles[entry.key];
-        final differs = rootBytes == null || !_bytesEqual(rootBytes, entry.value);
+        final differs =
+            rootBytes == null || !_bytesEqual(rootBytes, entry.value);
         if (differs || (isLow && entry.key == 'lighting/global.json')) {
           final subPath = 'subpacks/${profile.folderName}/${entry.key}';
-          fileMap[subPath] =
-              ArchiveFile(subPath, entry.value.length, entry.value);
+          fileMap[subPath] = ArchiveFile(
+            subPath,
+            entry.value.length,
+            entry.value,
+          );
         }
       }
 
@@ -1654,8 +1652,11 @@ Archive buildArchive(
       final rootBytes = rootJsonFiles[entry.key];
       if (rootBytes == null || !_bytesEqual(rootBytes, entry.value)) {
         final subPath = 'subpacks/lite/${entry.key}';
-        fileMap[subPath] =
-            ArchiveFile(subPath, entry.value.length, entry.value);
+        fileMap[subPath] = ArchiveFile(
+          subPath,
+          entry.value.length,
+          entry.value,
+        );
       }
     }
     manifestSubpacks.add({
@@ -1667,8 +1668,9 @@ Archive buildArchive(
 
   onProgress?.call(0.88, 'Writing manifest, language file & pack icon...');
 
-  final cleanName =
-      cfg.packName.trim().isEmpty ? 'Piglix Shader' : cfg.packName.trim();
+  final cleanName = cfg.packName.trim().isEmpty
+      ? 'Piglix Shader'
+      : cfg.packName.trim();
   final cleanDesc = cfg.packDescription.trim().isEmpty
       ? 'Piglix Vibrant Visuals · Bedrock Deferred PBR Shader'
       : cfg.packDescription.trim();
@@ -1676,12 +1678,7 @@ Archive buildArchive(
   _putJson(
     fileMap,
     'manifest.json',
-    generateManifest(
-      cfg,
-      packUuid,
-      moduleUuid,
-      subpacks: manifestSubpacks,
-    ),
+    generateManifest(cfg, packUuid, moduleUuid, subpacks: manifestSubpacks),
   );
 
   fileMap['pack_icon.png'] = ArchiveFile(
@@ -1693,8 +1690,11 @@ Archive buildArchive(
   final langBytes = utf8.encode(
     'pack.name=$cleanName\npack.description=$cleanDesc\n',
   );
-  fileMap['texts/en_US.lang'] =
-      ArchiveFile('texts/en_US.lang', langBytes.length, langBytes);
+  fileMap['texts/en_US.lang'] = ArchiveFile(
+    'texts/en_US.lang',
+    langBytes.length,
+    langBytes,
+  );
 
   final outArchive = Archive();
   for (final file in fileMap.values) {
@@ -1716,10 +1716,7 @@ class ValidationReport {
   /// Non-blocking plain-language quality/usability advisories.
   final List<String> warnings;
 
-  const ValidationReport({
-    this.errors = const [],
-    this.warnings = const [],
-  });
+  const ValidationReport({this.errors = const [], this.warnings = const []});
 
   bool get isValid => errors.isEmpty;
 }
@@ -1735,7 +1732,9 @@ ValidationReport validateConfig(VVShaderConfig cfg) {
     errors.add('Pack name cannot be empty.');
   }
   if (cfg.packVersion.length != 3 || cfg.packVersion.any((v) => v < 0)) {
-    errors.add('Pack version must be 3 non-negative numbers [major, minor, patch].');
+    errors.add(
+      'Pack version must be 3 non-negative numbers [major, minor, patch].',
+    );
   }
 
   // Biome catalog versioning (Rule 23)
@@ -1750,7 +1749,9 @@ ValidationReport validateConfig(VVShaderConfig cfg) {
   final a = cfg.atmosphere;
   void checkRayleigh(String label, double v) {
     if (v < 0.0 || v > 11.0) {
-      errors.add('Atmosphere $label Rayleigh strength ($v) must be in 0.0–11.0.');
+      errors.add(
+        'Atmosphere $label Rayleigh strength ($v) must be in 0.0–11.0.',
+      );
     }
   }
 
@@ -1769,19 +1770,27 @@ ValidationReport validateConfig(VVShaderConfig cfg) {
     errors.add('Sunrise sun glow (${a.sunGlowSunrise}) must be in 0.0–60.0.');
   }
   if (a.sunGlareNoon < 0.01 || a.sunGlareNoon > 50) {
-    errors.add('Noon sun glare shape (${a.sunGlareNoon}) must be in 0.01–50.0.');
+    errors.add(
+      'Noon sun glare shape (${a.sunGlareNoon}) must be in 0.01–50.0.',
+    );
   }
   if (a.sunGlareSunset < 0.01 || a.sunGlareSunset > 50) {
-    errors.add('Sunset sun glare shape (${a.sunGlareSunset}) must be in 0.01–50.0.');
+    errors.add(
+      'Sunset sun glare shape (${a.sunGlareSunset}) must be in 0.01–50.0.',
+    );
   }
   if (a.sunGlareSunrise < 0.01 || a.sunGlareSunrise > 50) {
-    errors.add('Sunrise sun glare shape (${a.sunGlareSunrise}) must be in 0.01–50.0.');
+    errors.add(
+      'Sunrise sun glare shape (${a.sunGlareSunrise}) must be in 0.01–50.0.',
+    );
   }
   if (a.moonGlow < 0 || a.moonGlow > 20) {
     errors.add('Moon glow (${a.moonGlow}) must be in 0.0–20.0.');
   }
   if (a.horizonHazeScale < 0 || a.horizonHazeScale > 2.0) {
-    errors.add('Horizon haze scale (${a.horizonHazeScale}) must be in 0.0–2.0.');
+    errors.add(
+      'Horizon haze scale (${a.horizonHazeScale}) must be in 0.0–2.0.',
+    );
   }
 
   // Lighting
@@ -1792,7 +1801,9 @@ ValidationReport validateConfig(VVShaderConfig cfg) {
     );
   }
   if (l.moonIlluminance < 0.0 || l.moonIlluminance > 20.0) {
-    errors.add('Moon illuminance (${l.moonIlluminance}) must be in 0.0–20.0 lux.');
+    errors.add(
+      'Moon illuminance (${l.moonIlluminance}) must be in 0.0–20.0 lux.',
+    );
   }
   if (l.ambientIlluminance < 0.0 || l.ambientIlluminance > 5.0) {
     errors.add(
@@ -1883,7 +1894,9 @@ ValidationReport validateConfig(VVShaderConfig cfg) {
     );
   }
   if (f.weatherFogStart < 0.05 || f.weatherFogStart > 0.99) {
-    errors.add('Weather fog start (${f.weatherFogStart}) must be in 0.05–0.99.');
+    errors.add(
+      'Weather fog start (${f.weatherFogStart}) must be in 0.05–0.99.',
+    );
   }
   if (f.weatherFogEnd < 0.1 || f.weatherFogEnd > 1.0) {
     errors.add('Weather fog end (${f.weatherFogEnd}) must be in 0.1–1.0.');
@@ -2006,9 +2019,7 @@ ValidationReport validateConfig(VVShaderConfig cfg) {
     );
   }
   if (cg.temperature < 1000.0 || cg.temperature > 15000.0) {
-    errors.add(
-      'Color temperature (${cg.temperature}K) must be in 1000–15000.',
-    );
+    errors.add('Color temperature (${cg.temperature}K) must be in 1000–15000.');
   }
   if (cg.highlightsMin < 1.0 || cg.highlightsMin > 4.0) {
     errors.add('highlightsMin (${cg.highlightsMin}) must be in 1.0–4.0.');
@@ -2125,9 +2136,11 @@ ValidationReport validateArchive(Archive archive, VVShaderConfig cfg) {
     errors.add('Missing root manifest.json.');
   } else {
     try {
-      final manifest = jsonDecode(
-        _cleanJsonc(utf8.decode(manifestFile.content as List<int>)),
-      ) as Map<String, dynamic>;
+      final manifest =
+          jsonDecode(
+                _cleanJsonc(utf8.decode(manifestFile.content as List<int>)),
+              )
+              as Map<String, dynamic>;
 
       final caps = (manifest['capabilities'] as List?)?.cast<dynamic>() ?? [];
       if (!caps.contains('pbr')) {
@@ -2135,9 +2148,9 @@ ValidationReport validateArchive(Archive archive, VVShaderConfig cfg) {
       }
 
       final header = manifest['header'] as Map<String, dynamic>? ?? {};
-      final minVer =
-          (header['min_engine_version'] as List?)?.cast<int>() ?? [];
-      final verOk = minVer.length >= 3 &&
+      final minVer = (header['min_engine_version'] as List?)?.cast<int>() ?? [];
+      final verOk =
+          minVer.length >= 3 &&
           (minVer[0] > 1 ||
               (minVer[0] == 1 && minVer[1] > 21) ||
               (minVer[0] == 1 && minVer[1] == 21 && minVer[2] >= 120));
@@ -2147,7 +2160,8 @@ ValidationReport validateArchive(Archive archive, VVShaderConfig cfg) {
         );
       }
       if (cfg.exportTarget == VVExportTarget.modern) {
-        final modernOk = minVer.length >= 3 &&
+        final modernOk =
+            minVer.length >= 3 &&
             (minVer[0] > 1 || (minVer[0] == 1 && minVer[1] >= 26));
         if (!modernOk) {
           errors.add(
@@ -2158,7 +2172,9 @@ ValidationReport validateArchive(Archive archive, VVShaderConfig cfg) {
 
       final pUuid = header['uuid'] as String? ?? '';
       if (!_uuidV4Regex.hasMatch(pUuid)) {
-        errors.add('manifest.json header.uuid "$pUuid" is not a valid UUID v4.');
+        errors.add(
+          'manifest.json header.uuid "$pUuid" is not a valid UUID v4.',
+        );
       }
 
       final modules = (manifest['modules'] as List?) ?? [];
@@ -2167,7 +2183,9 @@ ValidationReport validateArchive(Archive archive, VVShaderConfig cfg) {
       } else {
         final mUuid = (modules.first as Map)['uuid'] as String? ?? '';
         if (!_uuidV4Regex.hasMatch(mUuid)) {
-          errors.add('manifest.json module uuid "$mUuid" is not a valid UUID v4.');
+          errors.add(
+            'manifest.json module uuid "$mUuid" is not a valid UUID v4.',
+          );
         }
         if (pUuid.isNotEmpty && pUuid == mUuid) {
           errors.add('manifest.json header.uuid and module uuid must differ.');
@@ -2205,9 +2223,8 @@ ValidationReport validateArchive(Archive archive, VVShaderConfig cfg) {
     final f = files['$subPrefix$relPath'] ?? files[relPath];
     if (f == null) return null;
     try {
-      return jsonDecode(
-        _cleanJsonc(utf8.decode(f.content as List<int>)),
-      ) as Map<String, dynamic>;
+      return jsonDecode(_cleanJsonc(utf8.decode(f.content as List<int>)))
+          as Map<String, dynamic>;
     } catch (_) {
       return null;
     }
@@ -2260,8 +2277,9 @@ ValidationReport validateArchive(Archive archive, VVShaderConfig cfg) {
         final id = s?['description']?['identifier'] as String?;
         recordId('lighting', id);
         if (id != null) lightIds.add(id);
-        final offset = (s?['directional_lights']?['orbital_offset_degrees'] ??
-            s?['directional_lights']?['orbital']?['orbital_offset_degrees'])
+        final offset =
+            (s?['directional_lights']?['orbital_offset_degrees'] ??
+                    s?['directional_lights']?['orbital']?['orbital_offset_degrees'])
                 as num?;
         if (offset != null) {
           lockedOrbitalOffset ??= offset;
@@ -2304,15 +2322,19 @@ ValidationReport validateArchive(Archive archive, VVShaderConfig cfg) {
         }
       } else if (rel.startsWith('fogs/') && rel.endsWith('.json')) {
         final d = readTierJson(subPrefix, rel);
-        final id = d?['minecraft:fog_settings']?['description']?['identifier']
-            as String?;
+        final id =
+            d?['minecraft:fog_settings']?['description']?['identifier']
+                as String?;
         recordId('fog', id);
         if (id != null) fogIds.add(id);
       }
     }
 
     // Verify local_lighting schema (no description/colors wrapper, valid light_type)
-    final llData = readTierJson(subPrefix, 'local_lighting/local_lighting.json');
+    final llData = readTierJson(
+      subPrefix,
+      'local_lighting/local_lighting.json',
+    );
     if (llData == null) {
       errors.add('[$scopeLabel] Missing local_lighting/local_lighting.json.');
     } else {
@@ -2336,8 +2358,7 @@ ValidationReport validateArchive(Archive archive, VVShaderConfig cfg) {
 
     // Verify pbr/global.json uses official minecraft:pbr_fallback_settings
     final pbrData = readTierJson(subPrefix, 'pbr/global.json');
-    if (pbrData == null ||
-        pbrData['minecraft:pbr_fallback_settings'] == null) {
+    if (pbrData == null || pbrData['minecraft:pbr_fallback_settings'] == null) {
       errors.add(
         '[$scopeLabel] pbr/global.json must contain minecraft:pbr_fallback_settings.',
       );
@@ -2362,14 +2383,20 @@ ValidationReport validateArchive(Archive archive, VVShaderConfig cfg) {
       void checkRef(String compKey, String fieldKey, Set<String> validSet) {
         final ref = (comps[compKey] as Map?)?[fieldKey] as String?;
         if (ref == null || !validSet.contains(ref)) {
-          errors.add(
-            '[$scopeLabel] $rel references unknown $compKey "$ref".',
-          );
+          errors.add('[$scopeLabel] $rel references unknown $compKey "$ref".');
         }
       }
 
-      checkRef('minecraft:atmosphere_identifier', 'atmosphere_identifier', atmoIds);
-      checkRef('minecraft:lighting_identifier', 'lighting_identifier', lightIds);
+      checkRef(
+        'minecraft:atmosphere_identifier',
+        'atmosphere_identifier',
+        atmoIds,
+      );
+      checkRef(
+        'minecraft:lighting_identifier',
+        'lighting_identifier',
+        lightIds,
+      );
       checkRef(
         'minecraft:color_grading_identifier',
         'color_grading_identifier',

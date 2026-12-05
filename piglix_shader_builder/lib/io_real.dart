@@ -18,7 +18,16 @@ Future<void> writeNativeFile(String path, List<int> bytes) async {
   if (!await file.parent.exists()) {
     await file.parent.create(recursive: true);
   }
-  await file.writeAsBytes(bytes, flush: true);
+  final tmp = io.File('$path.tmp.${DateTime.now().microsecondsSinceEpoch}');
+  try {
+    await tmp.writeAsBytes(bytes, flush: true);
+    await tmp.rename(path);
+  } catch (_) {
+    try {
+      if (await tmp.exists()) await tmp.delete();
+    } catch (_) {}
+    rethrow;
+  }
 }
 
 Future<List<int>?> readNativeFile(String path) async {
@@ -67,7 +76,16 @@ Future<void> writeNativeString(String path, String content) async {
   if (!await file.parent.exists()) {
     await file.parent.create(recursive: true);
   }
-  await file.writeAsString(content, flush: true);
+  final tmp = io.File('$path.tmp.${DateTime.now().microsecondsSinceEpoch}');
+  try {
+    await tmp.writeAsString(content, flush: true);
+    await tmp.rename(path);
+  } catch (_) {
+    try {
+      if (await tmp.exists()) await tmp.delete();
+    } catch (_) {}
+    rethrow;
+  }
 }
 
 Future<String> getShadersDirectoryPath() async {
@@ -82,6 +100,34 @@ Future<String> getShadersDirectoryPath() async {
 Future<String> getNativeTempPath() async {
   final dir = await getTemporaryDirectory();
   return dir.path;
+}
+
+Future<String> getShareTempDirPath() async {
+  final dir = await getTemporaryDirectory();
+  final shareDir = io.Directory('${dir.path}/piglix_share');
+  if (!await shareDir.exists()) {
+    await shareDir.create(recursive: true);
+  }
+  return shareDir.path;
+}
+
+Future<void> cleanupStaleShareTempFiles({
+  Duration maxAge = const Duration(hours: 1),
+}) async {
+  try {
+    final dir = await getTemporaryDirectory();
+    final shareDir = io.Directory('${dir.path}/piglix_share');
+    if (!await shareDir.exists()) return;
+    final cutoff = DateTime.now().subtract(maxAge);
+    await for (final entity in shareDir.list()) {
+      if (entity is io.File) {
+        final stat = await entity.stat();
+        if (stat.modified.isBefore(cutoff)) {
+          await entity.delete();
+        }
+      }
+    }
+  } catch (_) {}
 }
 
 class NativePackFileInfo {

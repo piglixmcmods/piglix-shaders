@@ -1,5 +1,5 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:flutter/material.dart';
 import 'piglix_logo_data.dart';
 import 'theme_controller.dart';
@@ -678,7 +678,10 @@ Future<Uint8List> getOrGeneratePresetPackIcon(ShaderPresetConfig preset) async {
 }
 
 /// Returns the official app logo as the default package icon for items.
-Future<Uint8List> generateShaderItemPackIcon(String name, Color? previewColor) async {
+Future<Uint8List> generateShaderItemPackIcon(
+  String name,
+  Color? previewColor,
+) async {
   return kPiglixLogoBytes;
 }
 
@@ -687,14 +690,18 @@ class ShaderPresetsScreen extends StatefulWidget {
   final Function(ShaderPresetConfig) onSelectPreset;
   final VoidCallback? onOpenBuilder;
   final VoidCallback? onOpenGallery;
+  final WidgetBuilder? galleryPageBuilder;
   final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenUpload;
 
   const ShaderPresetsScreen({
     super.key,
     required this.onSelectPreset,
     this.onOpenBuilder,
     this.onOpenGallery,
+    this.galleryPageBuilder,
     this.onOpenSettings,
+    this.onOpenUpload,
   });
 
   @override
@@ -705,7 +712,7 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   String _selectedCategory = 'ALL';
 
-    final List<String> _categories = [
+  final List<String> _categories = [
     'ALL',
     'POPULAR',
     'BALANCED (60FPS)',
@@ -745,11 +752,7 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
             .toList();
       case 'ATMOSPHERE':
         return kDefaultShaderPresets
-            .where(
-              (p) =>
-                  p.id == 'prizma_visuals' ||
-                  p.id == 'bslb_dreamy',
-            )
+            .where((p) => p.id == 'prizma_visuals' || p.id == 'bslb_dreamy')
             .toList();
       default:
         return kDefaultShaderPresets;
@@ -757,11 +760,11 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
   }
 
   Color _getPresetAccent(String id) => presetAccentColor(
-        kDefaultShaderPresets.firstWhere(
-          (p) => p.id == id,
-          orElse: () => kDefaultShaderPresets.first,
-        ),
-      );
+    kDefaultShaderPresets.firstWhere(
+      (p) => p.id == id,
+      orElse: () => kDefaultShaderPresets.first,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -774,8 +777,15 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
       drawer: VvGlobalDrawer(
         currentTab: VvNavTab.presets,
         onOpenEditor: widget.onOpenBuilder,
-        onOpenMyShaders: widget.onOpenGallery,
+        onOpenMyShaders: () {
+          if (widget.galleryPageBuilder != null) {
+            fastPushReplacement(context, widget.galleryPageBuilder!(context));
+          } else {
+            widget.onOpenGallery?.call();
+          }
+        },
         onOpenPresets: () {},
+        onOpenUpload: widget.onOpenUpload,
       ),
       appBar: AppBar(
         backgroundColor: palette.surface,
@@ -825,7 +835,8 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
                           return Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: GestureDetector(
-                              onTap: () => setState(() => _selectedCategory = cat),
+                              onTap: () =>
+                                  setState(() => _selectedCategory = cat),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
@@ -896,7 +907,16 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
             currentTab: VvNavTab.presets,
             onOpenHome: () => Navigator.popUntil(context, (r) => r.isFirst),
             onOpenBuilder: () => widget.onOpenBuilder?.call(),
-            onOpenGallery: () => widget.onOpenGallery?.call(),
+            onOpenGallery: () {
+              if (widget.galleryPageBuilder != null) {
+                fastPushReplacement(
+                  context,
+                  widget.galleryPageBuilder!(context),
+                );
+              } else {
+                widget.onOpenGallery?.call();
+              }
+            },
             onOpenPresets: () {},
             onOpenSettings: () {
               _scaffoldKey.currentState?.openDrawer();
@@ -986,8 +1006,9 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
                         borderRadius: BorderRadius.circular(10),
                         boxShadow: [
                           BoxShadow(
-                            color:
-                                const Color(0xFF22C55E).withValues(alpha: 0.28),
+                            color: const Color(
+                              0xFF22C55E,
+                            ).withValues(alpha: 0.28),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -1051,9 +1072,7 @@ class CreeperFaceIcon extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _CreeperFacePainter(color: color),
-      ),
+      child: CustomPaint(painter: _CreeperFacePainter(color: color)),
     );
   }
 }
@@ -1105,27 +1124,33 @@ class _PresetThumbnail extends StatelessWidget {
   final ShaderPresetConfig preset;
   final Color accent;
 
-  const _PresetThumbnail({
-    required this.preset,
-    required this.accent,
-  });
+  const _PresetThumbnail({required this.preset, required this.accent});
 
   @override
   Widget build(BuildContext context) {
-    Widget content;
-    final thumb = preset.thumbnailPath ?? 'assets/screenshots/${preset.id}.png';
-    content = Image.asset(
+    final thumb =
+        preset.thumbnailPath ?? 'assets/screenshots/${preset.id}.webp';
+    final decodeWidth =
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(360, 1280);
+    final Widget content = Image.asset(
       thumb,
       fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) => Image.network(
-        'public/presets/${preset.id}.png',
-        fit: BoxFit.cover,
-        errorBuilder: (c, e, s) => Image.network(
-          'presets/${preset.id}.png',
+      cacheWidth: decodeWidth,
+      errorBuilder: (context, error, stackTrace) {
+        if (!kIsWeb) return _buildFallbackPainter();
+        return Image.network(
+          'public/presets/${preset.id}.png',
           fit: BoxFit.cover,
-          errorBuilder: (c2, e2, s2) => _buildFallbackPainter(),
-        ),
-      ),
+          errorBuilder: (c, e, s) => Image.network(
+            'presets/${preset.id}.png',
+            fit: BoxFit.cover,
+            errorBuilder: (c2, e2, s2) => _buildFallbackPainter(),
+          ),
+        );
+      },
     );
 
     return AspectRatio(
@@ -1219,10 +1244,7 @@ class _PresetThumbnail extends StatelessWidget {
 
   Widget _buildFallbackPainter() {
     return CustomPaint(
-      painter: _PresetAtmosphereScenePainter(
-        preset: preset,
-        accent: accent,
-      ),
+      painter: _PresetAtmosphereScenePainter(preset: preset, accent: accent),
       size: Size.infinite,
     );
   }
@@ -1295,10 +1317,7 @@ class _PresetAtmosphereScenePainter extends CustomPainter {
       ..shader = ui.Gradient.linear(
         Offset(sunX, sunY),
         Offset(w * 0.5, horizonY),
-        [
-          preset.rayMorningColor.withValues(alpha: 0.20),
-          Colors.transparent,
-        ],
+        [preset.rayMorningColor.withValues(alpha: 0.20), Colors.transparent],
       );
     final rayPath = Path()
       ..moveTo(sunX - sunSize * 0.5, sunY + sunSize * 0.5)
@@ -1317,9 +1336,23 @@ class _PresetAtmosphereScenePainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     _drawVoxelCloud(
-        canvas, w * 0.08, h * 0.12, 110, 16, cloudPaint, cloudShadowPaint);
+      canvas,
+      w * 0.08,
+      h * 0.12,
+      110,
+      16,
+      cloudPaint,
+      cloudShadowPaint,
+    );
     _drawVoxelCloud(
-        canvas, w * 0.46, h * 0.22, 130, 18, cloudPaint, cloudShadowPaint);
+      canvas,
+      w * 0.46,
+      h * 0.22,
+      130,
+      18,
+      cloudPaint,
+      cloudShadowPaint,
+    );
 
     // 4. Distant Mountain Silhouette
     final distantMtnPaint = Paint()
@@ -1415,10 +1448,7 @@ class _PresetAtmosphereScenePainter extends CustomPainter {
 
     // Blocky oak tree silhouette
     final trunkPaint = Paint()..color = const Color(0xFF2C1E14);
-    canvas.drawRect(
-      Rect.fromLTWH(w * 0.07, horizonY - 26, 7, 22),
-      trunkPaint,
-    );
+    canvas.drawRect(Rect.fromLTWH(w * 0.07, horizonY - 26, 7, 22), trunkPaint);
     final leavesPaint = Paint()..color = const Color(0xFF1B4D20);
     canvas.drawRect(
       Rect.fromLTWH(w * 0.035, horizonY - 48, 22, 22),
@@ -1441,10 +1471,13 @@ class _PresetAtmosphereScenePainter extends CustomPainter {
   ) {
     canvas.drawRect(Rect.fromLTWH(x, y, width, height * 0.7), mainPaint);
     canvas.drawRect(
-        Rect.fromLTWH(x + 16, y - height * 0.4, width * 0.6, height * 0.4),
-        mainPaint);
+      Rect.fromLTWH(x + 16, y - height * 0.4, width * 0.6, height * 0.4),
+      mainPaint,
+    );
     canvas.drawRect(
-        Rect.fromLTWH(x, y + height * 0.7, width, height * 0.3), shadowPaint);
+      Rect.fromLTWH(x, y + height * 0.7, width, height * 0.3),
+      shadowPaint,
+    );
   }
 
   @override

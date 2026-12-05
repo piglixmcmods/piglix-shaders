@@ -10,7 +10,7 @@
 
 | Case Category | Specific Scenario | Verdict | Evidence / Code Trace | Recommended Fix if FAIL / Risk |
 |---|---|:---:|---|---|
-| **Network** | Offline at app launch | **PASS** (High) | App contains zero remote network dependencies. All assets bundled locally. | None required. |
+| **Network** | Offline at app launch | **PASS** (High) | Core shader assets are bundled locally; analytics degrades safely offline. | None required. |
 | **Network** | Network drops during pack compilation | **PASS** (High) | Compilation runs 100% on-device in background Dart isolate. | None required. |
 | **Lifecycle** | App backgrounded while pulse animation running | **PASS** (High) | [`lib/new_ui.dart:188`](file:///Users/sopanvijaypatil/Downloads/Newb_X_Pink_Atmosphere_android/piglix_shader_builder/lib/new_ui.dart#L188): `WidgetsBindingObserver` stops `_pulseCtrl` on `paused/inactive`. | None required. |
 | **Lifecycle** | App backgrounded during pack compilation | **PASS** (Med) | Compilation takes ~400ms in background isolate; isolate completes unless OS kills process. | None required. |

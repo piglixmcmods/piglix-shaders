@@ -8,65 +8,69 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Shared Global Navigation Bar Tests', () {
-    testWidgets('VvGlobalBottomNav renders all 5 tabs and highlights current tab', (tester) async {
-      var homeTapped = false;
-      var builderTapped = false;
-      var galleryTapped = false;
-      var presetsTapped = false;
-      var settingsTapped = false;
+    testWidgets(
+      'VvGlobalBottomNav renders all 5 tabs and highlights current tab',
+      (tester) async {
+        var homeTapped = false;
+        var builderTapped = false;
+        var galleryTapped = false;
+        var presetsTapped = false;
+        var settingsTapped = false;
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            bottomNavigationBar: VvGlobalBottomNav(
-              currentTab: VvNavTab.home,
-              onOpenHome: () => homeTapped = true,
-              onOpenBuilder: () => builderTapped = true,
-              onOpenGallery: () => galleryTapped = true,
-              onOpenPresets: () => presetsTapped = true,
-              onOpenSettings: () => settingsTapped = true,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              bottomNavigationBar: VvGlobalBottomNav(
+                currentTab: VvNavTab.home,
+                onOpenHome: () => homeTapped = true,
+                onOpenBuilder: () => builderTapped = true,
+                onOpenGallery: () => galleryTapped = true,
+                onOpenPresets: () => presetsTapped = true,
+                onOpenSettings: () => settingsTapped = true,
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      // Check all 5 labels exist
-      expect(find.text('HOME'), findsOneWidget);
-      expect(find.text('BUILDER'), findsOneWidget);
-      expect(find.text('GALLERY'), findsOneWidget);
-      expect(find.text('PRESETS'), findsOneWidget);
-      expect(find.text('SETTINGS'), findsOneWidget);
+        // Check all 5 labels exist
+        expect(find.text('HOME'), findsOneWidget);
+        expect(find.text('BUILDER'), findsOneWidget);
+        expect(find.text('GALLERY'), findsOneWidget);
+        expect(find.text('PRESETS'), findsOneWidget);
+        expect(find.text('SETTINGS'), findsOneWidget);
 
-      // Tap tabs
-      await tester.tap(find.text('HOME'));
-      expect(homeTapped, isTrue);
+        // Tap tabs
+        await tester.tap(find.text('HOME'));
+        expect(homeTapped, isTrue);
 
-      await tester.tap(find.text('BUILDER'));
-      expect(builderTapped, isTrue);
+        await tester.tap(find.text('BUILDER'));
+        expect(builderTapped, isTrue);
 
-      await tester.tap(find.text('GALLERY'));
-      expect(galleryTapped, isTrue);
+        await tester.tap(find.text('GALLERY'));
+        expect(galleryTapped, isTrue);
 
-      await tester.tap(find.text('PRESETS'));
-      expect(presetsTapped, isTrue);
+        await tester.tap(find.text('PRESETS'));
+        expect(presetsTapped, isTrue);
 
-      await tester.tap(find.text('SETTINGS'));
-      expect(settingsTapped, isTrue);
-    });
+        await tester.tap(find.text('SETTINGS'));
+        expect(settingsTapped, isTrue);
+      },
+    );
 
     test('FastNavRoute has 150ms duration and smooth cross-fade', () {
       final route = FastNavRoute(child: const SizedBox());
       expect(route.transitionDuration, const Duration(milliseconds: 150));
-      expect(route.reverseTransitionDuration, const Duration(milliseconds: 130));
+      expect(
+        route.reverseTransitionDuration,
+        const Duration(milliseconds: 130),
+      );
     });
 
-    testWidgets('Presets screen contains shared bottom nav and drawer key', (tester) async {
+    testWidgets('Presets screen contains shared bottom nav and drawer key', (
+      tester,
+    ) async {
       await tester.pumpWidget(
-        MaterialApp(
-          home: ShaderPresetsScreen(
-            onSelectPreset: (_) {},
-          ),
-        ),
+        MaterialApp(home: ShaderPresetsScreen(onSelectPreset: (_) {})),
       );
       await tester.pump();
 
@@ -84,12 +88,10 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('Gallery screen contains shared bottom nav and drawer key', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: MyShadersScreen(),
-        ),
-      );
+    testWidgets('Gallery screen contains shared bottom nav and drawer key', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: MyShadersScreen()));
       await tester.pump();
 
       expect(find.byType(VvGlobalBottomNav), findsOneWidget);

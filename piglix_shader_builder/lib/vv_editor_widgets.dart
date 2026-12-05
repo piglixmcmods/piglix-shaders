@@ -233,10 +233,7 @@ Widget _buildRowTitleBlock({
           ],
         ),
       ),
-      if (endWidget != null) ...[
-        const SizedBox(width: 8),
-        endWidget,
-      ],
+      if (endWidget != null) ...[const SizedBox(width: 8), endWidget],
     ],
   );
 }
@@ -429,7 +426,9 @@ class VVLabeledSlider extends StatelessWidget {
       return range / divisions!;
     }
     if (decimals == 0) return math.max(1.0, (range / 40.0).roundToDouble());
-    return double.parse((range / 40.0).toStringAsFixed(decimals)).clamp(0.001, range);
+    return double.parse(
+      (range / 40.0).toStringAsFixed(decimals),
+    ).clamp(0.001, range);
   }
 
   void _nudge(double dir, double clamped, double safeMax) {
@@ -475,11 +474,16 @@ class VVLabeledSlider extends StatelessWidget {
                   const SizedBox(width: 4),
                   VVPixelBox(
                     fillColor: kVVSurface,
-                    borderColor: enabled ? accent.withValues(alpha: 0.50) : kVVBorder,
+                    borderColor: enabled
+                        ? accent.withValues(alpha: 0.50)
+                        : kVVBorder,
                     borderWidth: 1.1,
                     step: 1.5,
                     hasShadow: false,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     child: Text(
                       valueText,
                       style: TextStyle(
@@ -536,19 +540,22 @@ class VVLabeledSlider extends StatelessWidget {
     return GestureDetector(
       onTap: enabled ? onTap : null,
       behavior: HitTestBehavior.opaque,
-      child: VVPixelBox(
-        fillColor: kVVSurface,
-        borderColor: kVVBorder,
-        borderWidth: 1.1,
-        step: 1.5,
-        hasShadow: false,
-        child: SizedBox(
-          width: 24,
-          height: 24,
-          child: Icon(
-            icon,
-            size: 14,
-            color: enabled ? Colors.white70 : Colors.white24,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
+        child: VVPixelBox(
+          fillColor: kVVSurface,
+          borderColor: kVVBorder,
+          borderWidth: 1.1,
+          step: 1.5,
+          hasShadow: false,
+          child: SizedBox(
+            width: 26,
+            height: 26,
+            child: Icon(
+              icon,
+              size: 14,
+              color: enabled ? Colors.white70 : Colors.white24,
+            ),
           ),
         ),
       ),
@@ -658,7 +665,8 @@ Future<Color?> showVVColorPickerDialog(
                       runSpacing: 7,
                       alignment: WrapAlignment.center,
                       children: _kQuickColorSwatches.map((swatch) {
-                        final selected = (swatch.toARGB32() & 0x00FFFFFF) ==
+                        final selected =
+                            (swatch.toARGB32() & 0x00FFFFFF) ==
                             (draftColor.toARGB32() & 0x00FFFFFF);
                         return GestureDetector(
                           onTap: () {
@@ -754,7 +762,10 @@ Future<Color?> showVVColorPickerDialog(
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(7),
-                                borderSide: BorderSide(color: accent, width: 1.5),
+                                borderSide: BorderSide(
+                                  color: accent,
+                                  width: 1.5,
+                                ),
                               ),
                             ),
                             onChanged: (raw) {
@@ -965,10 +976,7 @@ class VVSceneBoxCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                VVSceneArtwork(
-                  type: sceneType,
-                  color: color,
-                ),
+                VVSceneArtwork(type: sceneType, color: color),
                 Positioned(
                   left: 0,
                   right: 0,
@@ -979,7 +987,9 @@ class VVSceneBoxCard extends StatelessWidget {
                       vertical: 4.5,
                     ),
                     decoration: BoxDecoration(
-                      color: kVVBackground.withValues(alpha: isSelected ? 0.88 : 0.78),
+                      color: kVVBackground.withValues(
+                        alpha: isSelected ? 0.88 : 0.78,
+                      ),
                       border: Border(
                         top: BorderSide(
                           color: isSelected
@@ -1032,8 +1042,9 @@ class VVSceneBoxGrid extends StatelessWidget {
     if (cards.isEmpty) return const SizedBox.shrink();
     return LayoutBuilder(
       builder: (context, constraints) {
-        final effectiveMaxCols =
-            constraints.maxWidth < 260 ? math.min(maxColumns, 2) : maxColumns;
+        final effectiveMaxCols = constraints.maxWidth < 260
+            ? math.min(maxColumns, 2)
+            : maxColumns;
         final cols = math.min(effectiveMaxCols, math.max(1, cards.length));
         final tileW = math.min(
           (constraints.maxWidth - (cols - 1) * gap) / cols,

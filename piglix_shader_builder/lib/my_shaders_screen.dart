@@ -1,12 +1,20 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show compute, kDebugMode, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:universal_html/html.dart' as html;
 import 'package:file_saver/file_saver.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:uuid/uuid.dart';
 import 'minecraft_icons.dart';
 import 'vv_global_nav_bar.dart';
+import 'vv_import.dart'
+    show
+        decodeAndValidateZipBytes,
+        kMaxImportZipBytes,
+        readStreamWithLimit,
+        sanitizeMcpackFileName;
 import 'io_stub.dart' if (dart.library.io) 'io_real.dart';
 
 // ─── OBSIDIAN & EMERALD PALETTE (MATCHING HOME SCREEN) ────────────────────────
@@ -43,8 +51,7 @@ class UserShaderItem {
       return _cachedBytes;
     }
     if (localFilePath != null) {
-      _cachedBytes = await readNativeFile(localFilePath!);
-      return _cachedBytes;
+      return await readNativeFile(localFilePath!);
     }
     return null;
   }
@@ -54,8 +61,7 @@ class UserShaderItem {
       return _cachedBytes;
     }
     if (localFilePath != null) {
-      _cachedBytes = readNativeFileSync(localFilePath!);
-      return _cachedBytes;
+      return readNativeFileSync(localFilePath!);
     }
     return null;
   }
@@ -87,13 +93,31 @@ class UserShaderItem {
 
 /// Persistent store holding previously generated / saved shaders on disk
 class UserShaderStore {
+  static const int kMaxSavedShaders = 40;
   static final List<UserShaderItem> shaders = [];
   static bool _initialized = false;
+  static Future<void>? _inFlightInit;
+
+  @visibleForTesting
+  static void resetForTesting() {
+    _initialized = false;
+    _inFlightInit = null;
+    shaders.clear();
+  }
 
   static Future<void> init() async {
     if (_initialized) return;
-    _initialized = true;
+    if (_inFlightInit != null) return _inFlightInit;
+    _inFlightInit = _initInternal();
+    try {
+      await _inFlightInit;
+      _initialized = true;
+    } finally {
+      _inFlightInit = null;
+    }
+  }
 
+  static Future<void> _initInternal() async {
     try {
       final dirPath = await getShadersDirectoryPath();
       final manifestJson = await readNativeString(
@@ -109,9 +133,11 @@ class UserShaderStore {
             }
           }
         } on FormatException catch (e) {
-          debugPrint(
-            '[Piglix] Corrupt shaders_manifest.json, repairing from disk: $e',
-          );
+          if (kDebugMode) {
+            debugPrint(
+              '[Piglix] Corrupt shaders_manifest.json, repairing from disk: $e',
+            );
+          }
           await _repairManifestFromDisk(dirPath);
         }
       } else {
@@ -135,7 +161,9 @@ class UserShaderStore {
         await _seedDefaultShaders(dirPath);
       }
     } catch (e) {
-      debugPrint('[Piglix] UserShaderStore init warning: $e');
+      if (kDebugMode) {
+        debugPrint('[Piglix] UserShaderStore init warning: $e');
+      }
     }
   }
 
@@ -162,7 +190,7 @@ class UserShaderStore {
         await _seedDefaultShaders(dirPath);
       }
     } catch (e) {
-      debugPrint('[Piglix] Manifest recovery fallback: $e');
+      if (kDebugMode) debugPrint('[Piglix] Manifest recovery fallback: $e');
       await _seedDefaultShaders(dirPath);
     }
   }
@@ -174,26 +202,29 @@ class UserShaderStore {
       final defaultPath = '$dirPath/shader_vibrant_default.mcpack';
       await writeNativeFile(defaultPath, defaultBytes);
 
-      shaders.clear();
-      shaders.add(
-        UserShaderItem(
-          id: 'shader_vibrant_default',
-          name: 'Piglix Vibrant Horizon',
-          date: DateTime.now().subtract(const Duration(hours: 2)),
-          byteSize: defaultBytes.length,
-          localFilePath: defaultPath,
-          bytes: defaultBytes,
-          previewColor: const Color(0xFF22C55E),
-          engine: 'Vibrant Engine (JSON Deferred)',
-        ),
-      );
+      if (shaders.isEmpty) {
+        shaders.add(
+          UserShaderItem(
+            id: 'shader_vibrant_default',
+            name: 'Piglix Vibrant Horizon',
+            date: DateTime.now().subtract(const Duration(hours: 2)),
+            byteSize: defaultBytes.length,
+            localFilePath: defaultPath,
+            previewColor: const Color(0xFF22C55E),
+            engine: 'Vibrant Engine (JSON Deferred)',
+          ),
+        );
+      }
       await _saveManifest(dirPath);
     } catch (e) {
-      debugPrint('[Piglix] Error seeding default shader: $e');
+      if (kDebugMode) debugPrint('[Piglix] Error seeding default shader: $e');
     }
   }
 
-  static Future<void> _saveManifest([String? dirPath]) async {
+  static Future<void> _saveManifest([
+    String? dirPath,
+    bool throwOnError = false,
+  ]) async {
     try {
       final path = dirPath ?? await getShadersDirectoryPath();
       final jsonList = shaders.map((e) => e.toJson()).toList();
@@ -202,8 +233,33 @@ class UserShaderStore {
         jsonEncode(jsonList),
       );
     } catch (e) {
-      debugPrint('[Piglix] Error saving shaders_manifest.json: $e');
+      if (kDebugMode) {
+        debugPrint('[Piglix] Error saving shaders_manifest.json: $e');
+      }
+      if (throwOnError) rethrow;
     }
+  }
+
+  /// Returns true if [error] represents a disk-full / out-of-space failure.
+  static bool isStorageFullError(Object error) {
+    final msg = error.toString().toLowerCase();
+    return msg.contains('no space left') ||
+        msg.contains('enospc') ||
+        msg.contains('disk full') ||
+        msg.contains('not enough space') ||
+        msg.contains('errno = 28') ||
+        msg.contains('errno = 112');
+  }
+
+  /// Formats persistence/download exceptions without hiding storage-full states.
+  static String formatStorageError(
+    Object error, {
+    String prefix = 'Storage error',
+  }) {
+    if (isStorageFullError(error)) {
+      return 'Storage full — free up device space and try again.';
+    }
+    return '$prefix: $error';
   }
 
   static Future<void> addShader({
@@ -213,32 +269,46 @@ class UserShaderStore {
     String engine = 'Vibrant Engine',
   }) async {
     final cleanName = name.trim().isEmpty ? 'Piglix Shader' : name.trim();
-    final id = 'shader_${DateTime.now().millisecondsSinceEpoch}';
+    final id =
+        'shader_${const Uuid().v4().substring(0, 8)}_${DateTime.now().microsecondsSinceEpoch}';
     String? localPath;
 
-    try {
+    if (!kIsWeb) {
       final dirPath = await getShadersDirectoryPath();
       localPath = '$dirPath/$id.mcpack';
       await writeNativeFile(localPath, bytes);
-    } catch (e) {
-      debugPrint('[Piglix] addShader storage write warning: $e');
     }
 
-    shaders.insert(
-      0,
-      UserShaderItem(
-        id: id,
-        name: cleanName,
-        date: DateTime.now(),
-        byteSize: bytes.length,
-        localFilePath: localPath,
-        bytes: bytes,
-        previewColor: previewColor,
-        engine: engine,
-      ),
+    final entry = UserShaderItem(
+      id: id,
+      name: cleanName,
+      date: DateTime.now(),
+      byteSize: bytes.length,
+      localFilePath: localPath,
+      bytes: kIsWeb ? bytes : null,
+      previewColor: previewColor,
+      engine: engine,
     );
+    shaders.insert(0, entry);
 
-    await _saveManifest();
+    while (shaders.length > kMaxSavedShaders) {
+      final evicted = shaders.removeLast();
+      if (evicted.localFilePath != null && evicted.localFilePath!.isNotEmpty) {
+        await deleteNativeFile(evicted.localFilePath!);
+      }
+    }
+
+    if (!kIsWeb) {
+      try {
+        await _saveManifest(null, true);
+      } catch (e) {
+        shaders.removeWhere((s) => s.id == id);
+        if (localPath != null) {
+          await deleteNativeFile(localPath);
+        }
+        rethrow;
+      }
+    }
   }
 
   static Future<void> removeShader(String id) async {
@@ -268,6 +338,7 @@ class MyShadersScreen extends StatefulWidget {
   final void Function(UserShaderItem item)? onEditShaderItem;
   final VoidCallback? onStartNew;
   final VoidCallback? onOpenPresets;
+  final WidgetBuilder? presetsPageBuilder;
   final VoidCallback? onOpenSettings;
 
   const MyShadersScreen({
@@ -276,6 +347,7 @@ class MyShadersScreen extends StatefulWidget {
     this.onEditShaderItem,
     this.onStartNew,
     this.onOpenPresets,
+    this.presetsPageBuilder,
     this.onOpenSettings,
   });
 
@@ -322,10 +394,9 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
   }
 
   Future<void> _downloadPack(UserShaderItem item) async {
-    final pName = item.name.endsWith('.mcpack')
-        ? item.name
-        : '${item.name}.mcpack';
-    final bytes = item.bytes;
+    final pName = sanitizeMcpackFileName(item.name);
+    final bytes = await item.loadBytes();
+    if (!mounted) return;
     if (bytes == null || bytes.isEmpty) {
       _snack('❌ Shader file data is empty or missing.', isError: true);
       return;
@@ -350,13 +421,13 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
           );
           _snack('⬇ Saved: $pName');
         } catch (e) {
-          try {
-            final tp = await getNativeTempPath();
-            await writeNativeFile('$tp/$pName', bytes);
-            _snack('⬇ Saved to: $tp/$pName');
-          } catch (_) {
-            _snack('❌ Could not save file: $e', isError: true);
-          }
+          _snack(
+            UserShaderStore.formatStorageError(
+              e,
+              prefix: 'Could not save to Downloads — use Share instead',
+            ),
+            isError: true,
+          );
         }
       }
     } catch (e) {
@@ -365,10 +436,9 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
   }
 
   Future<void> _openWithMinecraft(UserShaderItem item) async {
-    final pName = item.name.endsWith('.mcpack')
-        ? item.name
-        : '${item.name}.mcpack';
-    final bytes = item.bytes;
+    final pName = sanitizeMcpackFileName(item.name);
+    final bytes = await item.loadBytes();
+    if (!mounted) return;
     if (kIsWeb) {
       if (bytes != null && bytes.isNotEmpty) {
         final blob = html.Blob([
@@ -386,7 +456,8 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
     } else {
       if (bytes != null && bytes.isNotEmpty) {
         try {
-          final tp = await getNativeTempPath();
+          await cleanupStaleShareTempFiles();
+          final tp = await getShareTempDirPath();
           final path = '$tp/$pName';
           await writeNativeFile(path, bytes);
           const platform = MethodChannel('com.piglix.shader/launcher');
@@ -409,8 +480,14 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
         allowedExtensions: ['mcpack', 'zip'],
       );
       if (f != null) {
-        final bytes = await f.readAsBytes();
+        final bytes = await readStreamWithLimit(
+          f.readAsByteStream(),
+          knownLength: f.lengthSync(),
+          maxBytes: kMaxImportZipBytes,
+          label: 'Archive',
+        );
         if (bytes.isNotEmpty) {
+          await compute(decodeAndValidateZipBytes, bytes);
           final name = f.name.replaceAll(
             RegExp(r'\.(mcpack|zip)$', caseSensitive: false),
             '',
@@ -427,7 +504,10 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
         }
       }
     } catch (e) {
-      _snack('Import error: $e', isError: true);
+      _snack(
+        UserShaderStore.formatStorageError(e, prefix: 'Import error'),
+        isError: true,
+      );
     }
   }
 
@@ -505,7 +585,11 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
         },
         onOpenMyShaders: () {},
         onOpenPresets: () {
-          widget.onOpenPresets?.call();
+          if (widget.presetsPageBuilder != null) {
+            fastPushReplacement(context, widget.presetsPageBuilder!(context));
+          } else {
+            widget.onOpenPresets?.call();
+          }
         },
         onOpenUpload: _importPack,
       ),
@@ -585,7 +669,16 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
               onOpenHome: () => Navigator.popUntil(context, (r) => r.isFirst),
               onOpenBuilder: () => widget.onStartNew?.call(),
               onOpenGallery: () {},
-              onOpenPresets: () => widget.onOpenPresets?.call(),
+              onOpenPresets: () {
+                if (widget.presetsPageBuilder != null) {
+                  fastPushReplacement(
+                    context,
+                    widget.presetsPageBuilder!(context),
+                  );
+                } else {
+                  widget.onOpenPresets?.call();
+                }
+              },
               onOpenSettings: () => _scaffoldKey.currentState?.openDrawer(),
             ),
           ],
@@ -674,11 +767,15 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            '$sizeKb KB • ${_formatDate(item.date)}',
-                            style: const TextStyle(
-                              color: Colors.white38,
-                              fontSize: 11,
+                          Expanded(
+                            child: Text(
+                              '$sizeKb KB • ${_formatDate(item.date)}',
+                              style: const TextStyle(
+                                color: Color(0xFF94A3B8),
+                                fontSize: 11,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
@@ -872,4 +969,3 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
     );
   }
 }
-

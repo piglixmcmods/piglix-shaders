@@ -12,10 +12,7 @@ import 'vv_config.dart';
 import 'vv_editor_widgets.dart';
 import 'vv_tab_previews.dart';
 
-typedef VVConfigChanged = void Function(
-  VVShaderConfig next, {
-  bool recordUndo,
-});
+typedef VVConfigChanged = void Function(VVShaderConfig next, {bool recordUndo});
 
 // ─── SHARED PRIVATE HELPERS ───────────────────────────────────────────────────
 
@@ -115,11 +112,11 @@ class _VVSkyTimeTabState extends State<VVSkyTimeTab> {
   int _phaseIdx = 1;
 
   String get _phaseLabel => switch (_phaseIdx) {
-        0 => 'Morning',
-        2 => 'Evening',
-        3 => 'Night',
-        _ => 'Noon',
-      };
+    0 => 'Morning',
+    2 => 'Evening',
+    3 => 'Night',
+    _ => 'Noon',
+  };
 
   void _updateAtm(AtmosphereConfig nextAtm, {required bool recordUndo}) {
     widget.onConfigChanged(
@@ -146,7 +143,8 @@ class _VVSkyTimeTabState extends State<VVSkyTimeTab> {
       max: max,
       decimals: decimals,
       onChanged: (v) => _updateAtm(apply(v.clamp(min, max)), recordUndo: false),
-      onChangeEnd: (v) => _updateAtm(apply(v.clamp(min, max)), recordUndo: true),
+      onChangeEnd: (v) =>
+          _updateAtm(apply(v.clamp(min, max)), recordUndo: true),
     );
   }
 
@@ -368,8 +366,10 @@ class _VVSkyTimeTabState extends State<VVSkyTimeTab> {
                 label: 'Morning Zenith Color',
                 tooltip: 'sky_zenith_color at 0.75',
                 color: atm.sunriseZenith,
-                onChanged: (c) =>
-                    _updateAtm(atm.copyWith(sunriseZenith: c), recordUndo: true),
+                onChanged: (c) => _updateAtm(
+                  atm.copyWith(sunriseZenith: c),
+                  recordUndo: true,
+                ),
               ),
             ],
             _vvSubgroupLabel('Sky Scattering (Rayleigh)'),
@@ -748,8 +748,11 @@ class _VVLightShadowsTabState extends State<VVLightShadowsTab> {
               _BlockLightGroupRow(
                 label: 'Soul Fire',
                 sceneType: VVSceneBoxType.soulFire,
-                blockCount: LightingConfig.soulBlocks.length +
-                    (l.syncMysticToSoul ? LightingConfig.mysticBlocks.length : 0),
+                blockCount:
+                    LightingConfig.soulBlocks.length +
+                    (l.syncMysticToSoul
+                        ? LightingConfig.mysticBlocks.length
+                        : 0),
                 group: l.soulFire,
                 noteBadge: l.syncMysticToSoul ? '+3 Mystic' : null,
                 isSelected: _selectedLightGroup == 2,
@@ -776,7 +779,9 @@ class _VVLightShadowsTabState extends State<VVLightShadowsTab> {
                 sceneType: VVSceneBoxType.redstone,
                 blockCount: LightingConfig.redstoneBlocks.length,
                 group: l.redstone,
-                displayColorOverride: l.syncWarmToTorch ? l.torches.color : null,
+                displayColorOverride: l.syncWarmToTorch
+                    ? l.torches.color
+                    : null,
                 noteBadge: l.syncWarmToTorch ? 'Synced' : null,
                 isSelected: _selectedLightGroup == 4,
                 onSelect: () => setState(() => _selectedLightGroup = 4),
@@ -819,7 +824,8 @@ class _VVLightShadowsTabState extends State<VVLightShadowsTab> {
           children: [
             _lightSlider(
               label: 'Moon Brightness',
-              tooltip: 'directional_lights.orbital.moon.illuminance (0.0–20.0 lux)',
+              tooltip:
+                  'directional_lights.orbital.moon.illuminance (0.0–20.0 lux)',
               value: l.moonIlluminance,
               min: 0.0,
               max: 20.0,
@@ -872,13 +878,13 @@ class _VVLightShadowsTabState extends State<VVLightShadowsTab> {
               divisions: 1023,
               decimals: 0,
               unit: ' px',
-              apply: (v) => l.copyWith(
-                shadowTexelSize: v.round().clamp(1, 1024),
-              ),
+              apply: (v) =>
+                  l.copyWith(shadowTexelSize: v.round().clamp(1, 1024)),
             ),
             _lightSlider(
               label: 'End Flash Brightness',
-              tooltip: 'directional_lights.flash.illuminance (The End dimension flash only, 0–20,000 lux)',
+              tooltip:
+                  'directional_lights.flash.illuminance (The End dimension flash only, 0–20,000 lux)',
               value: l.flashIlluminance,
               min: 0.0,
               max: 20000.0,
@@ -888,7 +894,8 @@ class _VVLightShadowsTabState extends State<VVLightShadowsTab> {
             ),
             VVColorRow(
               label: 'End Flash Color',
-              tooltip: 'directional_lights.flash.color (The End dimension flash only)',
+              tooltip:
+                  'directional_lights.flash.color (The End dimension flash only)',
               color: l.flashColor,
               onChanged: (c) =>
                   _updateLighting(l.copyWith(flashColor: c), recordUndo: true),
@@ -971,7 +978,10 @@ class _BlockLightGroupRow extends StatelessWidget {
                     child: SizedBox(
                       width: 38,
                       height: 38,
-                      child: VVSceneArtwork(type: sceneType, color: effectiveColor),
+                      child: VVSceneArtwork(
+                        type: sceneType,
+                        color: effectiveColor,
+                      ),
                     ),
                   ),
                 ),
@@ -1004,7 +1014,10 @@ class _BlockLightGroupRow extends StatelessWidget {
                         if (noteBadge != null) ...[
                           const SizedBox(width: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
                             decoration: BoxDecoration(
                               color: kVVSurface,
                               borderRadius: BorderRadius.circular(4),
@@ -1023,11 +1036,16 @@ class _BlockLightGroupRow extends StatelessWidget {
                         if (isExperimental) ...[
                           const SizedBox(width: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
                             decoration: BoxDecoration(
                               color: kVVSurface,
                               borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: const Color(0xFFF59E0B)),
+                              border: Border.all(
+                                color: const Color(0xFFF59E0B),
+                              ),
                             ),
                             child: const Text(
                               'EXP',
@@ -1044,7 +1062,10 @@ class _BlockLightGroupRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '$blockCount blocks · ${isPoint ? 'Point Light' : 'Static'}',
-                      style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),
@@ -1116,7 +1137,8 @@ class _VVFogAirTabState extends State<VVFogAirTab> {
       unit: unit,
       decimals: decimals,
       onChanged: (v) => _updateFog(apply(v.clamp(min, max)), recordUndo: false),
-      onChangeEnd: (v) => _updateFog(apply(v.clamp(min, max)), recordUndo: true),
+      onChangeEnd: (v) =>
+          _updateFog(apply(v.clamp(min, max)), recordUndo: true),
     );
   }
 
@@ -1128,20 +1150,28 @@ class _VVFogAirTabState extends State<VVFogAirTab> {
 
   FogConfig _withAirEnd(FogConfig f, double raw) {
     final end = raw.clamp(0.1, 1.0).toDouble();
-    final start = math.min(f.airFogStart, end - 0.02).clamp(0.05, 0.99).toDouble();
+    final start = math
+        .min(f.airFogStart, end - 0.02)
+        .clamp(0.05, 0.99)
+        .toDouble();
     return f.copyWith(airFogStart: start, airFogEnd: end);
   }
 
   FogConfig _withWeatherStart(FogConfig f, double raw) {
     final start = raw.clamp(0.05, 0.98).toDouble();
-    final end = math.max(f.weatherFogEnd, start + 0.02).clamp(0.1, 1.0).toDouble();
+    final end = math
+        .max(f.weatherFogEnd, start + 0.02)
+        .clamp(0.1, 1.0)
+        .toDouble();
     return f.copyWith(weatherFogStart: start, weatherFogEnd: end);
   }
 
   FogConfig _withWeatherEnd(FogConfig f, double raw) {
     final end = raw.clamp(0.1, 1.0).toDouble();
-    final start =
-        math.min(f.weatherFogStart, end - 0.02).clamp(0.05, 0.99).toDouble();
+    final start = math
+        .min(f.weatherFogStart, end - 0.02)
+        .clamp(0.05, 0.99)
+        .toDouble();
     return f.copyWith(weatherFogStart: start, weatherFogEnd: end);
   }
 
@@ -1272,8 +1302,10 @@ class _VVFogAirTabState extends State<VVFogAirTab> {
                 label: 'Storm Fog Color',
                 tooltip: 'distance.weather.fog_color',
                 color: f.weatherFogColor,
-                onChanged: (c) =>
-                    _updateFog(f.copyWith(weatherFogColor: c), recordUndo: true),
+                onChanged: (c) => _updateFog(
+                  f.copyWith(weatherFogColor: c),
+                  recordUndo: true,
+                ),
               ),
               _fogSlider(
                 label: 'Storm Fog Start',
@@ -1342,7 +1374,8 @@ class _VVFogAirTabState extends State<VVFogAirTab> {
             ),
             _fogSlider(
               label: 'Fog Top Height',
-              tooltip: 'volumetric.density.air.zero_density_height (50–320 blocks)',
+              tooltip:
+                  'volumetric.density.air.zero_density_height (50–320 blocks)',
               value: f.volumetricZeroDensityHeight,
               min: 50.0,
               max: 320.0,
@@ -1352,7 +1385,8 @@ class _VVFogAirTabState extends State<VVFogAirTab> {
             ),
             _fogSlider(
               label: 'Fog Base Height',
-              tooltip: 'volumetric.density.air.max_density_height (-64–200 blocks)',
+              tooltip:
+                  'volumetric.density.air.max_density_height (-64–200 blocks)',
               value: f.volumetricMaxDensityHeight,
               min: -64.0,
               max: 200.0,
@@ -1397,12 +1431,40 @@ class VVWaterTab extends StatefulWidget {
 class _VVWaterTabState extends State<VVWaterTab> {
   int _selectedPresetIdx = 0;
 
-  static const List<({int value, String label, VVSceneBoxType scene, Color color})> _presets = [
-    (value: 0, label: 'Tropical', scene: VVSceneBoxType.waterTropical, color: Color(0xFF22D3EE)),
-    (value: 1, label: 'Ocean', scene: VVSceneBoxType.waterOcean, color: Color(0xFF0EA5E9)),
-    (value: 2, label: 'Deep Ocean', scene: VVSceneBoxType.waterDeepOcean, color: Color(0xFF1E40AF)),
-    (value: 3, label: 'River', scene: VVSceneBoxType.waterRiver, color: Color(0xFF38BDF8)),
-    (value: 4, label: 'Swamp', scene: VVSceneBoxType.waterSwamp, color: Color(0xFF4D7C0F)),
+  static const List<
+    ({int value, String label, VVSceneBoxType scene, Color color})
+  >
+  _presets = [
+    (
+      value: 0,
+      label: 'Tropical',
+      scene: VVSceneBoxType.waterTropical,
+      color: Color(0xFF22D3EE),
+    ),
+    (
+      value: 1,
+      label: 'Ocean',
+      scene: VVSceneBoxType.waterOcean,
+      color: Color(0xFF0EA5E9),
+    ),
+    (
+      value: 2,
+      label: 'Deep Ocean',
+      scene: VVSceneBoxType.waterDeepOcean,
+      color: Color(0xFF1E40AF),
+    ),
+    (
+      value: 3,
+      label: 'River',
+      scene: VVSceneBoxType.waterRiver,
+      color: Color(0xFF38BDF8),
+    ),
+    (
+      value: 4,
+      label: 'Swamp',
+      scene: VVSceneBoxType.waterSwamp,
+      color: Color(0xFF4D7C0F),
+    ),
   ];
 
   WaterPresetConfig _currentPreset(VVShaderConfig cfg) {
@@ -1421,12 +1483,12 @@ class _VVWaterTabState extends State<VVWaterTab> {
   }) {
     final cfg = widget.config;
     WaterPresetConfig sync(WaterPresetConfig p) => p.copyWith(
-          wavesEnabled: nextGlobal.wavesEnabled,
-          causticsEnabled: nextGlobal.causticsEnabled,
-          causticsFrameLength: nextGlobal.causticsFrameLength,
-          causticsPower: nextGlobal.causticsPower,
-          causticsScale: nextGlobal.causticsScale,
-        );
+      wavesEnabled: nextGlobal.wavesEnabled,
+      causticsEnabled: nextGlobal.causticsEnabled,
+      causticsFrameLength: nextGlobal.causticsFrameLength,
+      causticsPower: nextGlobal.causticsPower,
+      causticsScale: nextGlobal.causticsScale,
+    );
     widget.onConfigChanged(
       cfg.copyWith(
         waterGlobal: nextGlobal,
@@ -1536,7 +1598,8 @@ class _VVWaterTabState extends State<VVWaterTab> {
                       sceneType: opt.scene,
                       color: opt.color,
                       isSelected: _selectedPresetIdx == opt.value,
-                      onTap: () => setState(() => _selectedPresetIdx = opt.value),
+                      onTap: () =>
+                          setState(() => _selectedPresetIdx = opt.value),
                     ),
                   )
                   .toList(),
@@ -1687,7 +1750,8 @@ class _VVWaterTabState extends State<VVWaterTab> {
               max: 30.0,
               divisions: 29,
               decimals: 0,
-              apply: (v) => preset.copyWith(wavesOctaves: v.round().clamp(1, 30)),
+              apply: (v) =>
+                  preset.copyWith(wavesOctaves: v.round().clamp(1, 30)),
             ),
             _presetSlider(
               label: 'Wave Frequency',
@@ -1781,13 +1845,40 @@ class VVColorMoodTab extends StatelessWidget {
     required this.onConfigChanged,
   });
 
-  static const List<({String value, String label, VVSceneBoxType scene, Color color})>
-      _moodCards = [
-    (value: 'dynamic', label: 'Dynamic', scene: VVSceneBoxType.moodDynamic, color: Color(0xFF38BDF8)),
-    (value: 'vibrant', label: 'Vibrant', scene: VVSceneBoxType.moodVibrant, color: Color(0xFFF43F5E)),
-    (value: 'savanna', label: 'Savanna', scene: VVSceneBoxType.moodSavanna, color: Color(0xFFF59E0B)),
-    (value: 'frost', label: 'Frost', scene: VVSceneBoxType.moodFrost, color: Color(0xFF93C5FD)),
-    (value: 'moody', label: 'Moody', scene: VVSceneBoxType.moodMoody, color: Color(0xFF64748B)),
+  static const List<
+    ({String value, String label, VVSceneBoxType scene, Color color})
+  >
+  _moodCards = [
+    (
+      value: 'dynamic',
+      label: 'Dynamic',
+      scene: VVSceneBoxType.moodDynamic,
+      color: Color(0xFF38BDF8),
+    ),
+    (
+      value: 'vibrant',
+      label: 'Vibrant',
+      scene: VVSceneBoxType.moodVibrant,
+      color: Color(0xFFF43F5E),
+    ),
+    (
+      value: 'savanna',
+      label: 'Savanna',
+      scene: VVSceneBoxType.moodSavanna,
+      color: Color(0xFFF59E0B),
+    ),
+    (
+      value: 'frost',
+      label: 'Frost',
+      scene: VVSceneBoxType.moodFrost,
+      color: Color(0xFF93C5FD),
+    ),
+    (
+      value: 'moody',
+      label: 'Moody',
+      scene: VVSceneBoxType.moodMoody,
+      color: Color(0xFF64748B),
+    ),
   ];
 
   static const List<({String value, String label})> _operatorOptions = [
@@ -1907,10 +1998,7 @@ class VVColorMoodTab extends StatelessWidget {
 
     return _vvTabListView(
       children: [
-        VVColorPreviewBanner(
-          colorGrading: cg,
-          activeMood: config.activeMood,
-        ),
+        VVColorPreviewBanner(colorGrading: cg, activeMood: config.activeMood),
         VVSectionCard(
           title: 'Visual Mood',
           children: [
@@ -1929,7 +2017,10 @@ class VVColorMoodTab extends StatelessWidget {
                           toneMappingOperator: cg.toneMappingOperator,
                         );
                         onConfigChanged(
-                          config.copyWith(activeMood: m.value, colorGrading: nextCg),
+                          config.copyWith(
+                            activeMood: m.value,
+                            colorGrading: nextCg,
+                          ),
                           recordUndo: true,
                         );
                       },
@@ -2013,10 +2104,8 @@ class VVColorMoodTab extends StatelessWidget {
                 (value: 'color_temperature', label: 'Color Temperature'),
               ],
               selected: cg.temperatureType,
-              onSelected: (t) => _updateCg(
-                cg.copyWith(temperatureType: t),
-                recordUndo: true,
-              ),
+              onSelected: (t) =>
+                  _updateCg(cg.copyWith(temperatureType: t), recordUndo: true),
             ),
             const SizedBox(height: 8),
             VVSectionCard(

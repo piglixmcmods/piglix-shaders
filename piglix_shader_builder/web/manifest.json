@@ -1,11 +1,11 @@
 {
-    "name": "piglix_shader_builder",
-    "short_name": "piglix_shader_builder",
+    "name": "Shader Generator for MCPE",
+    "short_name": "Piglix Shaders",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#080D14",
+    "theme_color": "#22C55E",
+    "description": "Piglix Vibrant Visuals Shader Builder for Minecraft Bedrock.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -17,7 +17,7 @@
 | **A. Code Quality & Architecture** | 8.5 / 10 | 0 analyzer issues, dialog controllers properly disposed, informative diagnostic logging |
 | **B. Performance & Memory** | 9.5 / 10 | Background isolates for zip, 62.7 MB AAB (~16MB user slice), async byte caching |
 | **C. Stability & Edge Cases** | 9.8 / 10 | `PopScope` unsaved edits guard, automatic corrupt manifest recovery & repair from disk |
-| **D. Security & Privacy** | 9.8 / 10 | 100% offline, zero-data tracking, COPPA/Families compliant, CI/CD env keystore |
+| **D. Security & Privacy** | 9.8 / 10 | On-device processing, zero PII/ads (anonymous Firebase Analytics), COPPA/Families compliant, CI/CD env keystore |
 | **E. UX & User-Friendliness** | 9.5 / 10 | Procedural scene previews, first-run onboarding sheet, in-app activation guide modal |
 | **F. Store Compliance & Release** | 9.0 / 10 | Target SDK 35, 64-bit; hosted Privacy Policy HTML ready, Mojang disclaimers complete |
 | **G. Testing & Maintainability** | 9.2 / 10 | 8 comprehensive automated tests passing; GitHub Actions CI/CD pipeline active |

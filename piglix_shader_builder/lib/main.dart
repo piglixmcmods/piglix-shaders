@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'new_ui.dart';
@@ -14,12 +14,16 @@ void main() async {
   // Centralized Framework Error Handling (Prevents uncaught runtime crashes)
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
-    debugPrint('[Piglix-Error] ${details.exceptionAsString()}');
+    if (kDebugMode) {
+      debugPrint('[Piglix-Error] ${details.exceptionAsString()}');
+    }
   };
 
   // Centralized Platform Asynchronous Error Handling
   PlatformDispatcher.instance.onError = (error, stack) {
-    debugPrint('[Piglix-AsyncError] $error\n$stack');
+    if (kDebugMode) {
+      debugPrint('[Piglix-AsyncError] $error\n$stack');
+    }
     return true; // Handled gracefully
   };
 
@@ -65,10 +69,16 @@ void main() async {
 
   if (!kIsWeb) {
     try {
-      await SystemChrome.setPreferredOrientations([
-        DeviceOrientation.portraitUp,
-        DeviceOrientation.portraitDown,
-      ]);
+      final view = PlatformDispatcher.instance.views.firstOrNull;
+      final shortestSide = view == null
+          ? 0.0
+          : view.physicalSize.shortestSide / view.devicePixelRatio;
+      if (shortestSide > 0 && shortestSide < 600) {
+        await SystemChrome.setPreferredOrientations([
+          DeviceOrientation.portraitUp,
+          DeviceOrientation.portraitDown,
+        ]);
+      }
     } catch (_) {}
   }
 

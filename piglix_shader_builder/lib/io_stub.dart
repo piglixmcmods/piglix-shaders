@@ -32,4 +32,10 @@ Future<String> getShadersDirectoryPath() async => 'piglix_saved_shaders';
 
 Future<String> getNativeTempPath() async => '';
 
+Future<String> getShareTempDirPath() async => '';
+
+Future<void> cleanupStaleShareTempFiles({
+  Duration maxAge = const Duration(hours: 1),
+}) async {}
+
 Future<List<NativePackFileInfo>> listNativePacks(String dirPath) async => [];

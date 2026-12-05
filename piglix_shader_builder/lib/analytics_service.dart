@@ -2,6 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 
+void _log(String msg) {
+  if (kDebugMode) debugPrint(msg);
+}
+
 /// Centralized, production-grade Firebase Analytics service for Piglix Shader Maker.
 ///
 /// Features:
@@ -26,7 +30,7 @@ class AnalyticsService {
     try {
       if (kIsWeb) {
         // Firebase for web requires FirebaseOptions; safe fallback for web/demo mode
-        debugPrint('[AnalyticsService] Web detected - skipping native Firebase init');
+        _log('[AnalyticsService] Web detected - skipping native Firebase init');
         return;
       }
 
@@ -37,11 +41,11 @@ class AnalyticsService {
 
       // Automatically log initial app open
       await _analytics?.logAppOpen();
-      debugPrint('[AnalyticsService] Firebase Analytics initialized successfully');
+      _log('[AnalyticsService] Firebase Analytics initialized successfully');
     } catch (e) {
       // In unit tests or mock runs without native config, gracefully degrade
       _isInitialized = false;
-      debugPrint('[AnalyticsService] Firebase init notice: $e');
+      _log('[AnalyticsService] Firebase init notice: $e');
     }
   }
 
@@ -53,19 +57,13 @@ class AnalyticsService {
   }) async {
     if (!_isInitialized || _analytics == null) return;
     try {
-      final params = <String, Object>{
-        'pack_name': packName,
-        'format': format,
-      };
+      final params = <String, Object>{'pack_name': packName, 'format': format};
       if (byteSize != null) {
         params['byte_size'] = byteSize;
       }
-      await _analytics!.logEvent(
-        name: 'shader_exported',
-        parameters: params,
-      );
+      await _analytics!.logEvent(name: 'shader_exported', parameters: params);
     } catch (e) {
-      debugPrint('[AnalyticsService] logShaderExport error: $e');
+      _log('[AnalyticsService] logShaderExport error: $e');
     }
   }
 
@@ -76,18 +74,13 @@ class AnalyticsService {
   }) async {
     if (!_isInitialized || _analytics == null) return;
     try {
-      final params = <String, Object>{
-        'preset_name': presetName,
-      };
+      final params = <String, Object>{'preset_name': presetName};
       if (presetId != null) {
         params['preset_id'] = presetId;
       }
-      await _analytics!.logEvent(
-        name: 'preset_applied',
-        parameters: params,
-      );
+      await _analytics!.logEvent(name: 'preset_applied', parameters: params);
     } catch (e) {
-      debugPrint('[AnalyticsService] logPresetApplied error: $e');
+      _log('[AnalyticsService] logPresetApplied error: $e');
     }
   }
 
@@ -104,7 +97,7 @@ class AnalyticsService {
         parameters: params.isEmpty ? null : params,
       );
     } catch (e) {
-      debugPrint('[AnalyticsService] logGuideOpened error: $e');
+      _log('[AnalyticsService] logGuideOpened error: $e');
     }
   }
 
@@ -114,12 +107,10 @@ class AnalyticsService {
     try {
       await _analytics!.logEvent(
         name: 'open_with_minecraft',
-        parameters: {
-          'pack_name': packName,
-        },
+        parameters: {'pack_name': packName},
       );
     } catch (e) {
-      debugPrint('[AnalyticsService] logOpenWithMinecraft error: $e');
+      _log('[AnalyticsService] logOpenWithMinecraft error: $e');
     }
   }
 
@@ -132,7 +123,7 @@ class AnalyticsService {
     try {
       await _analytics!.logEvent(name: name, parameters: parameters);
     } catch (e) {
-      debugPrint('[AnalyticsService] logEvent $name error: $e');
+      _log('[AnalyticsService] logEvent $name error: $e');
     }
   }
 }

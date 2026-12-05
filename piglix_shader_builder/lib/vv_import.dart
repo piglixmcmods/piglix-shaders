@@ -1,10 +1,197 @@
 // vv_import.dart
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter/material.dart' show Color;
 import 'shader_presets.dart';
 import 'vv_config.dart';
+
+const int kMaxImportZipBytes = 50 * 1024 * 1024; // 50 MB compressed
+const int kMaxImportUncompressedBytes =
+    150 * 1024 * 1024; // 150 MB uncompressed
+const int kMaxImportZipEntries = 3000;
+const int kMaxImportIconBytes = 10 * 1024 * 1024; // 10 MB icon cap
+
+class _BoundedOutputStream extends OutputMemoryStream {
+  final int maxRemainingBytes;
+
+  _BoundedOutputStream({required this.maxRemainingBytes, super.size});
+
+  void _checkCapacity(int delta) {
+    if (delta < 0 || length + delta > maxRemainingBytes) {
+      throw const FormatException(
+        'Uncompressed archive exceeds safety size limit.',
+      );
+    }
+  }
+
+  @override
+  void writeByte(int value) {
+    _checkCapacity(1);
+    super.writeByte(value);
+  }
+
+  @override
+  void writeBytes(List<int> bytes, {int? length}) {
+    _checkCapacity(length ?? bytes.length);
+    super.writeBytes(bytes, length: length);
+  }
+
+  @override
+  void writeStream(InputStream stream) {
+    _checkCapacity(stream.length);
+    super.writeStream(stream);
+  }
+
+  @override
+  void writeBackReference(int distance, int count) {
+    _checkCapacity(count);
+    super.writeBackReference(distance, count);
+  }
+}
+
+/// Reads [stream] into memory while enforcing [maxBytes] before or during
+/// buffering (avoiding unbounded RAM spikes on oversized picked files).
+Future<Uint8List> readStreamWithLimit(
+  Stream<List<int>> stream, {
+  int? knownLength,
+  required int maxBytes,
+  String label = 'File',
+}) async {
+  if (knownLength != null && knownLength > maxBytes) {
+    throw FormatException(
+      '$label exceeds ${maxBytes ~/ (1024 * 1024)} MB size limit.',
+    );
+  }
+  final builder = BytesBuilder(copy: false);
+  var total = 0;
+  await for (final chunk in stream) {
+    total += chunk.length;
+    if (total > maxBytes) {
+      throw FormatException(
+        '$label exceeds ${maxBytes ~/ (1024 * 1024)} MB size limit.',
+      );
+    }
+    builder.add(chunk);
+  }
+  return builder.takeBytes();
+}
+
+/// Decodes [bytes] as a ZIP archive while enforcing compressed size, entry
+/// count, symlink rejection, path-traversal checks, and streaming
+/// decompression-time byte bounds.
+Archive decodeAndValidateZipBytes(
+  List<int> bytes, {
+  int maxUncompressedBytes = kMaxImportUncompressedBytes,
+  int maxEntries = kMaxImportZipEntries,
+}) {
+  if (bytes.isEmpty) {
+    throw const FormatException('Archive file is empty.');
+  }
+  if (bytes.length > kMaxImportZipBytes) {
+    throw FormatException(
+      'Archive exceeds ${kMaxImportZipBytes ~/ (1024 * 1024)} MB size limit.',
+    );
+  }
+
+  // Inspect central directory before ZipDecoder() so oversized archives or
+  // UNIX symlink entries cannot decompress payloads before bounds checks run.
+  final directory = ZipDirectory()..read(InputMemoryStream(bytes));
+  if (directory.filePosition < 0) {
+    throw const FormatException('Invalid ZIP archive header.');
+  }
+  if (directory.fileHeaders.length > maxEntries) {
+    throw const FormatException('Archive contains too many entries.');
+  }
+  var declaredTotal = 0;
+  for (final zfh in directory.fileHeaders) {
+    final zf = zfh.file;
+    if (zf == null) continue;
+    final norm = zf.filename.replaceAll('\\', '/');
+    if (norm.startsWith('/') || norm.split('/').contains('..')) {
+      throw FormatException('Unsafe archive entry path: ${zf.filename}');
+    }
+    final isUnixSymlink =
+        (zfh.versionMadeBy >> 8 == 3) &&
+        (((zfh.externalFileAttributes >> 16) & 0xf000) == 0xa000);
+    if (isUnixSymlink) {
+      throw FormatException('Unsupported symlink entry: ${zf.filename}');
+    }
+    if (zf.uncompressedSize < 0) {
+      throw FormatException('Invalid archive entry size for ${zf.filename}');
+    }
+    declaredTotal += zf.uncompressedSize;
+    if (declaredTotal > maxUncompressedBytes) {
+      throw const FormatException(
+        'Uncompressed archive exceeds safety size limit.',
+      );
+    }
+  }
+
+  final rawArchive = ZipDecoder().decodeBytes(bytes);
+  if (rawArchive.length > maxEntries) {
+    throw const FormatException('Archive contains too many entries.');
+  }
+
+  // Decompress every entry through _BoundedOutputStream so forged ZIP headers
+  // with tiny declared sizes still abort mid-stream if inflated output blows up.
+  final validated = Archive();
+  var actualTotal = 0;
+  for (final file in rawArchive) {
+    final norm = file.name.replaceAll('\\', '/');
+    if (norm.startsWith('/') || norm.split('/').contains('..')) {
+      throw FormatException('Unsafe archive entry path: ${file.name}');
+    }
+    if (!file.isFile) {
+      validated.add(
+        ArchiveFile.directory(file.name)
+          ..mode = file.mode
+          ..lastModTime = file.lastModTime,
+      );
+      continue;
+    }
+    if (file.size < 0) {
+      throw FormatException('Invalid archive entry size for ${file.name}');
+    }
+    final remaining = maxUncompressedBytes - actualTotal;
+    final initialCap = math.min(math.max(file.size, 0), 32768);
+    final out = _BoundedOutputStream(
+      maxRemainingBytes: remaining,
+      size: initialCap,
+    );
+    file.decompress(out);
+    final data = Uint8List.fromList(out.getBytes());
+    actualTotal += data.length;
+    validated.add(
+      ArchiveFile.bytes(file.name, data)
+        ..mode = file.mode
+        ..crc32 = file.crc32
+        ..lastModTime = file.lastModTime,
+    );
+    file.closeSync();
+  }
+  return validated;
+}
+
+/// Sanitizes a user-supplied shader pack name into a safe `.mcpack` basename
+/// free of path separators and traversal segments.
+String sanitizeMcpackFileName(
+  String rawName, {
+  String fallback = 'piglix_shader',
+}) {
+  final base = rawName
+      .replaceAll(RegExp(r'\.mcpack$', caseSensitive: false), '')
+      .trim();
+  final safe = base
+      .replaceAll(RegExp(r'[^a-zA-Z0-9._ -]+'), '_')
+      .replaceAll(RegExp(r'\.{2,}'), '_')
+      .replaceAll(RegExp(r'^[_.\s]+|[_.\s]+$'), '');
+  final stem = safe.isEmpty
+      ? fallback
+      : (safe.length > 64 ? safe.substring(0, 64).trim() : safe);
+  return '${stem.isEmpty ? fallback : stem}.mcpack';
+}
 
 /// Result of importing a `.mcpack` / `.zip` archive into a [VVShaderConfig].
 class VVPackImportResult {
@@ -97,7 +284,7 @@ MigrationResult migrateFromShaderPreset(ShaderPresetConfig preset) {
 
 /// Strips `//` line comments, `/* ... */` block comments (respecting quoted
 /// strings), and trailing commas before `}` or `]`.
-String _stripJsonc(String input) {
+String stripJsonc(String input) {
   final out = StringBuffer();
   var inString = false;
   var escaped = false;
@@ -159,14 +346,14 @@ String _stripJsonc(String input) {
     out.write(c);
   }
 
-  return out.toString().replaceAll(RegExp(r',\s*([}\]])'), r'$1');
+  return out.toString().replaceAllMapped(RegExp(r',\s*([}\]])'), (m) => m[1]!);
 }
 
 Map<String, dynamic>? _decodeJsonObject(List<int>? bytes) {
   if (bytes == null || bytes.isEmpty) return null;
   try {
     final raw = utf8.decode(bytes, allowMalformed: true);
-    final cleaned = _stripJsonc(raw).trim();
+    final cleaned = stripJsonc(raw).trim();
     if (cleaned.isEmpty) return null;
     final decoded = jsonDecode(cleaned);
     if (decoded is Map<String, dynamic>) return decoded;
@@ -228,9 +415,14 @@ Color? _parseColor(dynamic v, {bool unitFloats = false}) {
     final bNum = _asDouble(v[2]);
     if (rNum == null || gNum == null || bNum == null) return null;
     final useFloat =
-        unitFloats || (rNum <= 1.0 && gNum <= 1.0 && bNum <= 1.0 &&
+        unitFloats ||
+        (rNum <= 1.0 &&
+            gNum <= 1.0 &&
+            bNum <= 1.0 &&
             (v[0] is double || v[1] is double || v[2] is double) &&
-            (rNum > 0 && rNum < 1 || gNum > 0 && gNum < 1 || bNum > 0 && bNum < 1));
+            (rNum > 0 && rNum < 1 ||
+                gNum > 0 && gNum < 1 ||
+                bNum > 0 && bNum < 1));
     int toByte(double x) =>
         (useFloat ? (x * 255.0).round() : x.round()).clamp(0, 255);
     return Color.fromARGB(255, toByte(rNum), toByte(gNum), toByte(bNum));
@@ -374,24 +566,25 @@ AtmosphereConfig _parseAtmosphere(
     moonGlow: _sampleDoubleKeyframe(moonMieRaw, 0.5)?.clamp(0.0, 20.0),
     sunGlareNoon: _sampleDoubleKeyframe(sunGlareRaw, 0.0)?.clamp(0.01, 50.0),
     sunGlareSunset: _sampleDoubleKeyframe(sunGlareRaw, 0.25)?.clamp(0.01, 50.0),
-    sunGlareSunrise:
-        _sampleDoubleKeyframe(sunGlareRaw, 0.75)?.clamp(0.01, 50.0),
+    sunGlareSunrise: _sampleDoubleKeyframe(
+      sunGlareRaw,
+      0.75,
+    )?.clamp(0.01, 50.0),
     horizonHazeScale: hazeStartRaw != null ? 1.0 : base.horizonHazeScale,
-    horizonHazeNoon:
-        _sampleDoubleKeyframe(hazeStartRaw, 0.0)?.clamp(0.0, 1.0),
-    horizonHazeSunset:
-        _sampleDoubleKeyframe(hazeStartRaw, 0.25)?.clamp(0.0, 1.0),
-    horizonHazeNight:
-        _sampleDoubleKeyframe(hazeStartRaw, 0.5)?.clamp(0.0, 1.0),
-    horizonHazeSunrise:
-        _sampleDoubleKeyframe(hazeStartRaw, 0.75)?.clamp(0.0, 1.0),
+    horizonHazeNoon: _sampleDoubleKeyframe(hazeStartRaw, 0.0)?.clamp(0.0, 1.0),
+    horizonHazeSunset: _sampleDoubleKeyframe(
+      hazeStartRaw,
+      0.25,
+    )?.clamp(0.0, 1.0),
+    horizonHazeNight: _sampleDoubleKeyframe(hazeStartRaw, 0.5)?.clamp(0.0, 1.0),
+    horizonHazeSunrise: _sampleDoubleKeyframe(
+      hazeStartRaw,
+      0.75,
+    )?.clamp(0.0, 1.0),
   );
 }
 
-LightingConfig _parseLighting(
-  Map<String, dynamic> json,
-  LightingConfig base,
-) {
+LightingConfig _parseLighting(Map<String, dynamic> json, LightingConfig base) {
   final settings = _asMap(json['minecraft:lighting_settings']) ?? json;
   final dirLights = _asMap(settings['directional_lights']);
   final orbital = _asMap(dirLights?['orbital']);
@@ -416,19 +609,22 @@ LightingConfig _parseLighting(
     sunColorSunset: _sampleColorKeyframe(sunColorRaw, 0.25),
     nightMoonColor: _sampleColorKeyframe(sunColorRaw, 0.5),
     sunColorSunrise: _sampleColorKeyframe(sunColorRaw, 0.75),
-    moonIlluminance:
-        _sampleDoubleKeyframe(moon?['illuminance'], 0.5)?.clamp(0.0, 20.0),
+    moonIlluminance: _sampleDoubleKeyframe(
+      moon?['illuminance'],
+      0.5,
+    )?.clamp(0.0, 20.0),
     moonColor: _sampleColorKeyframe(moon?['color'], 0.5),
-    orbitalOffsetDegrees:
-        _sampleDoubleKeyframe(orbital?['orbital_offset_degrees'], 0.0)
-            ?.clamp(0.0, 359.98),
-    flashIlluminance:
-        _sampleDoubleKeyframe(flash?['illuminance'], 0.0)?.clamp(0.0, 20000.0),
+    orbitalOffsetDegrees: _sampleDoubleKeyframe(
+      orbital?['orbital_offset_degrees'],
+      0.0,
+    )?.clamp(0.0, 359.98),
+    flashIlluminance: _sampleDoubleKeyframe(
+      flash?['illuminance'],
+      0.0,
+    )?.clamp(0.0, 20000.0),
     flashColor: _sampleColorKeyframe(flash?['color'], 0.0),
-    emissiveDesaturation:
-        _asDouble(emissive?['desaturation'])?.clamp(0.0, 1.0),
-    ambientIlluminance:
-        _asDouble(ambient?['illuminance'])?.clamp(0.0, 5.0),
+    emissiveDesaturation: _asDouble(emissive?['desaturation'])?.clamp(0.0, 1.0),
+    ambientIlluminance: _asDouble(ambient?['illuminance'])?.clamp(0.0, 5.0),
     ambientColor: _parseColor(ambient?['color']),
     skyIntensity: _asDouble(sky?['intensity'])?.clamp(0.1, 1.0),
   );
@@ -466,7 +662,8 @@ LightingConfig _parseLocalLighting(
 ) {
   // Supports 1.21.120 `minecraft:local_light_settings` as well as legacy
   // `minecraft:point_light_settings` / `colors` wrappers.
-  final root = _asMap(json['minecraft:local_light_settings']) ??
+  final root =
+      _asMap(json['minecraft:local_light_settings']) ??
       _asMap(json['minecraft:point_light_settings']) ??
       json;
   final colors = _asMap(root['colors']) ?? root;
@@ -516,7 +713,8 @@ LightingConfig _parseLocalLighting(
       : base.syncMysticToSoul;
 
   final hasRedstone = LightingConfig.redstoneBlocks.any(colors.containsKey);
-  final syncWarm = hasRedstone &&
+  final syncWarm =
+      hasRedstone &&
           redstone.color == torches.color &&
           torches.color != const Color(0xFFFF0000)
       ? true
@@ -535,10 +733,7 @@ LightingConfig _parseLocalLighting(
   );
 }
 
-LightingConfig _parseShadows(
-  Map<String, dynamic> json,
-  LightingConfig base,
-) {
+LightingConfig _parseShadows(Map<String, dynamic> json, LightingConfig base) {
   final s = _asMap(json['minecraft:shadow_settings']) ?? json;
   final styleRaw = s['shadow_style'] as String?;
   final style = (styleRaw == 'blocky_shadows' || styleRaw == 'soft_shadows')
@@ -546,17 +741,12 @@ LightingConfig _parseShadows(
       : base.shadowStyle;
   final texel = _asInt(s['texel_size'])?.clamp(1, 1024);
 
-  return base.copyWith(
-    shadowStyle: style,
-    shadowTexelSize: texel,
-  );
+  return base.copyWith(shadowStyle: style, shadowTexelSize: texel);
 }
 
-SurfaceConfig _parsePbr(
-  Map<String, dynamic> json,
-  SurfaceConfig base,
-) {
-  final root = _asMap(json['minecraft:pbr_fallback_settings']) ??
+SurfaceConfig _parsePbr(Map<String, dynamic> json, SurfaceConfig base) {
+  final root =
+      _asMap(json['minecraft:pbr_fallback_settings']) ??
       _asMap(json['minecraft:pog_fallback_settings']) ??
       json;
   final blocks = _asMap(root['blocks']);
@@ -585,13 +775,15 @@ ColorGradingConfig _parseColorGrading(
   final toneMapping = _asMap(root['tone_mapping']);
 
   final rawOp = (toneMapping?['operator'] as String?)?.trim().toLowerCase();
-  final op = ColorGradingConfig.normalizeOperator(rawOp ?? base.toneMappingOperator);
+  final op = ColorGradingConfig.normalizeOperator(
+    rawOp ?? base.toneMappingOperator,
+  );
 
   // Support temperature inside `color_grading` (1.21.90+) or legacy sibling
   final temp = _asMap(cg['temperature']) ?? _asMap(root['temperature']);
   final rawTempType = (temp?['type'] as String?)?.trim();
-  final tempType = (rawTempType == 'color_temperature' ||
-          rawTempType == 'white_balance')
+  final tempType =
+      (rawTempType == 'color_temperature' || rawTempType == 'white_balance')
       ? rawTempType
       : base.temperatureType;
 
@@ -636,15 +828,16 @@ WaterPresetConfig _parseWaterPreset(
   final waves = _asMap(settings['waves']);
 
   return base.copyWith(
-    biomeWaterColorContribution:
-        _asDouble(settings['biome_water_color_contribution'])?.clamp(0.0, 1.0),
+    biomeWaterColorContribution: _asDouble(
+      settings['biome_water_color_contribution'],
+    )?.clamp(0.0, 1.0),
     cdom: _asDouble(particles?['cdom'])?.clamp(0.0, 15.0),
     chlorophyll: _asDouble(particles?['chlorophyll'])?.clamp(0.0, 10.0),
-    suspendedSediment:
-        _asDouble(particles?['suspended_sediment'])?.clamp(0.0, 300.0),
+    suspendedSediment: _asDouble(
+      particles?['suspended_sediment'],
+    )?.clamp(0.0, 300.0),
     causticsEnabled: _asBool(caustics?['enabled']),
-    causticsFrameLength:
-        _asDouble(caustics?['frame_length'])?.clamp(0.01, 5.0),
+    causticsFrameLength: _asDouble(caustics?['frame_length'])?.clamp(0.01, 5.0),
     causticsScale: _asDouble(caustics?['scale'])?.clamp(0.1, 5.0),
     causticsPower: _asInt(caustics?['power'])?.clamp(1, 6),
     wavesEnabled: _asBool(waves?['enabled']),
@@ -655,19 +848,18 @@ WaterPresetConfig _parseWaterPreset(
     wavesSpeed: _asDouble(waves?['speed'])?.clamp(0.01, 10.0),
     wavesPull: _asDouble(waves?['pull'])?.clamp(-1.0, 1.0),
     wavesMix: _asDouble(waves?['mix'])?.clamp(0.0, 1.0),
-    wavesFrequencyScaling:
-        _asDouble(waves?['frequency_scaling'])?.clamp(0.0, 2.0),
+    wavesFrequencyScaling: _asDouble(
+      waves?['frequency_scaling'],
+    )?.clamp(0.0, 2.0),
     wavesSpeedScaling: _asDouble(waves?['speed_scaling'])?.clamp(0.0, 2.0),
-    wavesDirectionIncrement:
-        _asInt(waves?['direction_increment'])?.clamp(0, 360),
+    wavesDirectionIncrement: _asInt(
+      waves?['direction_increment'],
+    )?.clamp(0, 360),
     wavesShape: _asDouble(waves?['shape'])?.clamp(1.0, 10.0),
   );
 }
 
-FogConfig _parseFog(
-  Map<String, dynamic> json,
-  FogConfig base,
-) {
+FogConfig _parseFog(Map<String, dynamic> json, FogConfig base) {
   final settings = _asMap(json['minecraft:fog_settings']) ?? json;
   final distance = _asMap(settings['distance']);
   final air = _asMap(distance?['air']);
@@ -690,8 +882,8 @@ FogConfig _parseFog(
       ? _asDouble(air?['fog_end'])?.clamp(0.1, 1.0)
       : null;
 
-  final wxDistType =
-      (weather?['render_distance_type'] as String?)?.toLowerCase();
+  final wxDistType = (weather?['render_distance_type'] as String?)
+      ?.toLowerCase();
   final useRenderWx = wxDistType == null || wxDistType == 'render';
   final wxStart = useRenderWx
       ? _asDouble(weather?['fog_start'])?.clamp(0.05, 0.99)
@@ -709,16 +901,17 @@ FogConfig _parseFog(
     weatherFogEnd: wxEnd,
     waterFogColor: _parseColor(water?['fog_color']),
     waterFogEnd: _asDouble(water?['fog_end'])?.clamp(12.0, 120.0),
-    volumetricMaxDensity:
-        _asDouble(volAir?['max_density'])?.clamp(0.002, 0.25),
-    volumetricZeroDensityHeight:
-        _asDouble(volAir?['zero_density_height'])?.clamp(50.0, 320.0),
-    volumetricMaxDensityHeight:
-        _asDouble(volAir?['max_density_height'])?.clamp(-64.0, 200.0),
-    hazeScatteringColor:
-        _parseColor(mediaAir?['scattering'], unitFloats: true),
-    underwaterVolumeDensity:
-        _asDouble(volWater?['max_density'])?.clamp(0.002, 0.08),
+    volumetricMaxDensity: _asDouble(volAir?['max_density'])?.clamp(0.002, 0.25),
+    volumetricZeroDensityHeight: _asDouble(
+      volAir?['zero_density_height'],
+    )?.clamp(50.0, 320.0),
+    volumetricMaxDensityHeight: _asDouble(
+      volAir?['max_density_height'],
+    )?.clamp(-64.0, 200.0),
+    hazeScatteringColor: _parseColor(mediaAir?['scattering'], unitFloats: true),
+    underwaterVolumeDensity: _asDouble(
+      volWater?['max_density'],
+    )?.clamp(0.002, 0.08),
   );
 }
 
@@ -786,8 +979,8 @@ VVPackImportResult parseVVPackFromArchive(
     if (rawName != null && rawName.isNotEmpty) {
       importedPackName =
           (rawName == 'pack.name' && langName != null && langName.isNotEmpty)
-              ? langName
-              : rawName;
+          ? langName
+          : rawName;
     } else if (langName != null && langName.isNotEmpty) {
       importedPackName = langName;
     }
@@ -795,7 +988,8 @@ VVPackImportResult parseVVPackFromArchive(
     final rawDesc = (header?['description'] as String?)?.trim();
     String? resolvedDesc;
     if (rawDesc != null && rawDesc.isNotEmpty) {
-      resolvedDesc = (rawDesc == 'pack.description' &&
+      resolvedDesc =
+          (rawDesc == 'pack.description' &&
               langDesc != null &&
               langDesc.isNotEmpty)
           ? langDesc
@@ -810,7 +1004,12 @@ VVPackImportResult parseVVPackFromArchive(
       final v0 = _asInt(verRaw[0]);
       final v1 = _asInt(verRaw[1]);
       final v2 = _asInt(verRaw[2]);
-      if (v0 != null && v1 != null && v2 != null && v0 >= 0 && v1 >= 0 && v2 >= 0) {
+      if (v0 != null &&
+          v1 != null &&
+          v2 != null &&
+          v0 >= 0 &&
+          v1 >= 0 &&
+          v2 >= 0) {
         parsedVer = [v0, v1, v2];
       }
     }
@@ -855,7 +1054,8 @@ VVPackImportResult parseVVPackFromArchive(
   }
 
   // Detect native VV files
-  final hasNativeVV = files.containsKey('atmospherics/atmospherics.json') ||
+  final hasNativeVV =
+      files.containsKey('atmospherics/atmospherics.json') ||
       files.containsKey('lighting/global.json') ||
       files.containsKey('local_lighting/local_lighting.json') ||
       files.containsKey('point_lights/global.json') ||
@@ -879,7 +1079,9 @@ VVPackImportResult parseVVPackFromArchive(
   final atmoJson = _decodeJsonObject(files['atmospherics/atmospherics.json']);
   if (atmoJson != null) {
     try {
-      cfg = cfg.copyWith(atmosphere: _parseAtmosphere(atmoJson, cfg.atmosphere));
+      cfg = cfg.copyWith(
+        atmosphere: _parseAtmosphere(atmoJson, cfg.atmosphere),
+      );
     } catch (_) {}
   }
 
@@ -894,7 +1096,7 @@ VVPackImportResult parseVVPackFromArchive(
 
   final localLightJson =
       _decodeJsonObject(files['local_lighting/local_lighting.json']) ??
-          _decodeJsonObject(files['point_lights/global.json']);
+      _decodeJsonObject(files['point_lights/global.json']);
   if (localLightJson != null) {
     try {
       lighting = _parseLocalLighting(localLightJson, lighting);
@@ -936,10 +1138,11 @@ VVPackImportResult parseVVPackFromArchive(
   var parsedAnyOcean = false;
   var parsedAnyTropical = false;
 
-  final waterFiles = files.entries
-      .where((e) => e.key.startsWith('water/') && e.key.endsWith('.json'))
-      .toList()
-    ..sort((a, b) => a.key.compareTo(b.key));
+  final waterFiles =
+      files.entries
+          .where((e) => e.key.startsWith('water/') && e.key.endsWith('.json'))
+          .toList()
+        ..sort((a, b) => a.key.compareTo(b.key));
 
   for (final entry in waterFiles) {
     final json = _decodeJsonObject(entry.value);
@@ -1020,8 +1223,7 @@ VVPackImportResult parseVVPackFromArchive(
           !k.contains('basalt') &&
           !k.contains('end') &&
           !k.contains('deep_dark');
-    }).toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
+    }).toList()..sort((a, b) => a.key.compareTo(b.key));
     for (final entry in fallbackFog) {
       overworldFogJson = _decodeJsonObject(entry.value);
       if (overworldFogJson != null) break;
@@ -1037,9 +1239,12 @@ VVPackImportResult parseVVPackFromArchive(
   if (hasLiteSubpack || hasMultipleTiers) {
     cfg = cfg.copyWith(
       performance: cfg.performance.copyWith(
-        exportAllTiers: hasMultipleTiers ? true : cfg.performance.exportAllTiers,
-        styleIntensityLite:
-            hasLiteSubpack ? true : cfg.performance.styleIntensityLite,
+        exportAllTiers: hasMultipleTiers
+            ? true
+            : cfg.performance.exportAllTiers,
+        styleIntensityLite: hasLiteSubpack
+            ? true
+            : cfg.performance.styleIntensityLite,
       ),
     );
   }

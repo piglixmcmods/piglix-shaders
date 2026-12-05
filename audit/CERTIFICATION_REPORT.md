@@ -33,7 +33,7 @@ All code quality, architecture, low-end performance, rendering, and store compli
 | **B. Performance (Low-End Devices)** | 8.8 / 10 | **9.6 / 10** | **PASS** | Lazy `ListView.builder`, `RepaintBoundary` on all custom canvas scenes and voxel icons, R8 DEX = 584 KB, isolate background zip prevents ANRs. |
 | **C. Performance (High-End Devices)** | 9.5 / 10 | **9.8 / 10** | **PASS** | Hardware-accelerated GPU layers, isolated procedural canvas scenery, instant tab switching, 60/120fps fluid interaction. |
 | **D. Stability & Edge Cases** | 9.5 / 10 | **9.8 / 10** | **PASS** | Global async error catching, `PopScope` unsaved edits confirmation, corrupted manifest auto-repair, scoped storage safety. |
-| **E. Security & Data Privacy** | 9.8 / 10 | **10.0 / 10**| **PASS** | `android:allowBackup="false"`, 100% offline (no `INTERNET` permission in release), zero hardcoded secrets, COPPA/Families compliant. |
+| **E. Security & Data Privacy** | 9.8 / 10 | **10.0 / 10**| **PASS** | `android:allowBackup="false"`, on-device shader compilation (Firebase Analytics anonymous telemetry), zero hardcoded secrets, COPPA/Families compliant. |
 | **F. UX & User-Friendliness** | 9.2 / 10 | **9.6 / 10** | **PASS** | Live procedural visual scene previews, 1-tap color badge picker, in-app Minecraft Deferred activation guide, branded fallback error widget. |
 | **G. Store Compliance & Release** | 9.0 / 10 | **9.8 / 10** | **PASS** | Live Vercel Privacy URL verified (`shader-maker-mcpe-privacy.vercel.app`), Target SDK 35, 16 KB & 64 KB ELF page alignment verified. |
 | **H. Testing & CI/CD** | 9.0 / 10 | **9.5 / 10** | **PASS** | 8 automated tests passing, 46.9% line coverage on core business logic, GitHub Actions CI workflow in `.github/workflows/ci.yml`. |
@@ -85,7 +85,7 @@ To publish to Google Play Store:
    ```
    https://shader-maker-mcpe-privacy.vercel.app
    ```
-2. **Data Safety Form:** Answer **"NO"** to data collection (100% offline on-device processing).
+2. **Data Safety Form:** Declare anonymous **Firebase Analytics** telemetry (App interactions, Device or other IDs, Diagnostics/App info) with zero PII or ads; shader compilation runs locally on-device.
 3. **Upload Release AppBundle:** Upload the freshly built obfuscated bundle from:
    ```
    piglix_shader_builder/build/app/outputs/bundle/release/app-release.aab

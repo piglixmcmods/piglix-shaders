@@ -16,38 +16,40 @@ void main() {
     expect(find.text('PACK ICON'), findsOneWidget);
   });
 
-  testWidgets('HomeScreen shader name field gains focus and retains text when keyboard opens',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'HomeScreen shader name field gains focus and retains text when keyboard opens',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const PiglixProApp());
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpWidget(const PiglixProApp());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-    final textFieldFinder = find.byType(TextField).first;
-    expect(textFieldFinder, findsOneWidget);
+      final textFieldFinder = find.byType(TextField).first;
+      expect(textFieldFinder, findsOneWidget);
 
-    await tester.tap(textFieldFinder);
-    await tester.pump();
+      await tester.tap(textFieldFinder);
+      await tester.pump();
 
-    final textFieldWidget = tester.widget<TextField>(textFieldFinder);
-    expect(textFieldWidget.focusNode?.hasFocus, isTrue);
+      final textFieldWidget = tester.widget<TextField>(textFieldFinder);
+      expect(textFieldWidget.focusNode?.hasFocus, isTrue);
 
-    await tester.enterText(textFieldFinder, 'My Epic Ultra Shader');
-    await tester.pump();
-    expect(find.text('My Epic Ultra Shader'), findsOneWidget);
+      await tester.enterText(textFieldFinder, 'My Epic Ultra Shader');
+      await tester.pump();
+      expect(find.text('My Epic Ultra Shader'), findsOneWidget);
 
-    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-    await tester.pump();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pump();
 
-    expect(textFieldWidget.focusNode?.hasFocus, isTrue);
-    expect(find.text('My Epic Ultra Shader'), findsOneWidget);
+      expect(textFieldWidget.focusNode?.hasFocus, isTrue);
+      expect(find.text('My Epic Ultra Shader'), findsOneWidget);
 
-    tester.view.resetViewInsets();
-  });
+      tester.view.resetViewInsets();
+    },
+  );
 
   group('ShaderEditorScreen VV rebuild tests', () {
     Future<void> pumpEditor(
@@ -115,64 +117,69 @@ void main() {
       );
     }
 
-    testWidgets('renders all 9 tabs (vv_tab_0..vv_tab_8) and navigates between them',
-        (WidgetTester tester) async {
-      await pumpEditor(tester);
+    testWidgets(
+      'renders all 9 tabs (vv_tab_0..vv_tab_8) and navigates between them',
+      (WidgetTester tester) async {
+        await pumpEditor(tester);
 
-      const expectedSectionTitles = <String>[
-        'Time of Day',
-        'Light Source',
-        'Fog Type',
-        'Water Biomes',
-        'Visual Mood',
-        'Override Layer',
-        'Surface Finish',
-        'Quality Tiers',
-        'Pack Identity',
-      ];
+        const expectedSectionTitles = <String>[
+          'Time of Day',
+          'Light Source',
+          'Fog Type',
+          'Water Biomes',
+          'Visual Mood',
+          'Override Layer',
+          'Surface Finish',
+          'Quality Tiers',
+          'Pack Identity',
+        ];
 
-      for (var i = 0; i < 9; i++) {
-        expect(find.byKey(Key('vv_tab_$i')), findsOneWidget);
-      }
+        for (var i = 0; i < 9; i++) {
+          expect(find.byKey(Key('vv_tab_$i')), findsOneWidget);
+        }
 
-      for (var i = 0; i < expectedSectionTitles.length; i++) {
-        await selectTab(tester, i);
-        expect(find.text(expectedSectionTitles[i]), findsOneWidget);
-      }
-    });
+        for (var i = 0; i < expectedSectionTitles.length; i++) {
+          await selectTab(tester, i);
+          expect(find.text(expectedSectionTitles[i]), findsOneWidget);
+        }
+      },
+    );
 
-    testWidgets('Collapsible Advanced section hides and reveals Advanced controls',
-        (WidgetTester tester) async {
-      await pumpEditor(tester);
+    testWidgets(
+      'Collapsible Advanced section hides and reveals Advanced controls',
+      (WidgetTester tester) async {
+        await pumpEditor(tester);
 
-      // Advanced sections start collapsed.
-      expect(find.text('Auto-derive Zenith from Horizon'), findsNothing);
+        // Advanced sections start collapsed.
+        expect(find.text('Auto-derive Zenith from Horizon'), findsNothing);
 
-      final skyAdvHeader = find.text('Advanced');
-      await tester.ensureVisible(skyAdvHeader);
-      await tester.tap(skyAdvHeader);
-      await tester.pumpAndSettle();
+        final skyAdvHeader = find.text('Advanced');
+        await tester.ensureVisible(skyAdvHeader);
+        await tester.tap(skyAdvHeader);
+        await tester.pumpAndSettle();
 
-      expect(find.text('Auto-derive Zenith from Horizon'), findsOneWidget);
+        expect(find.text('Auto-derive Zenith from Horizon'), findsOneWidget);
 
-      // Check another tab's Advanced collapsible section: expand then collapse.
-      await selectTab(tester, 4);
-      expect(find.text('Color Temperature Enabled'), findsNothing);
+        // Check another tab's Advanced collapsible section: expand then collapse.
+        await selectTab(tester, 4);
+        expect(find.text('Color Temperature Enabled'), findsNothing);
 
-      final colorAdvHeader = find.text('Advanced');
-      await tester.ensureVisible(colorAdvHeader);
-      await tester.tap(colorAdvHeader);
-      await tester.pumpAndSettle();
-      expect(find.text('Color Temperature Enabled'), findsOneWidget);
+        final colorAdvHeader = find.text('Advanced');
+        await tester.ensureVisible(colorAdvHeader);
+        await tester.tap(colorAdvHeader);
+        await tester.pumpAndSettle();
+        expect(find.text('Color Temperature Enabled'), findsOneWidget);
 
-      await tester.ensureVisible(colorAdvHeader);
-      await tester.tap(colorAdvHeader);
-      await tester.pumpAndSettle();
-      expect(find.text('Color Temperature Enabled'), findsNothing);
-    });
+        await tester.ensureVisible(colorAdvHeader);
+        await tester.tap(colorAdvHeader);
+        await tester.pumpAndSettle();
+        expect(find.text('Color Temperature Enabled'), findsNothing);
+      },
+    );
 
-    testWidgets('Undo, Redo, and Reset tab update config state correctly',
-        (WidgetTester tester) async {
+    testWidgets('Undo, Redo, and Reset tab update config state correctly', (
+      WidgetTester tester,
+    ) async {
       await pumpEditor(tester);
       await selectTab(tester, 3); // Water tab
 
@@ -202,60 +209,63 @@ void main() {
       expect(find.text('Reset Water to defaults'), findsOneWidget);
     });
 
-    testWidgets('Lighting tab displays live point-light counter and >20 GPU warning',
-        (WidgetTester tester) async {
-      await pumpEditor(tester);
-      await selectTab(tester, 1); // Light & Shadows tab
+    testWidgets(
+      'Lighting tab displays live point-light counter and >20 GPU warning',
+      (WidgetTester tester) async {
+        await pumpEditor(tester);
+        await selectTab(tester, 1); // Light & Shadows tab
 
-      // Switch to Block Lights mode card to view point-light toggles & counter.
-      final blockLightsCard = find.text('Block Lights');
-      await tester.ensureVisible(blockLightsCard);
-      await tester.tap(blockLightsCard);
-      await tester.pumpAndSettle();
+        // Switch to Block Lights mode card to view point-light toggles & counter.
+        final blockLightsCard = find.text('Block Lights');
+        await tester.ensureVisible(blockLightsCard);
+        await tester.tap(blockLightsCard);
+        await tester.pumpAndSettle();
 
-      // Default config has 39 active point-light blocks (>20).
-      expect(find.text('39 / 39 point-light blocks active'), findsOneWidget);
-      expect(
-        find.text('High point-light count (>20) may lag mobile GPUs'),
-        findsOneWidget,
-      );
+        // Default config has 39 active point-light blocks (>20).
+        expect(find.text('39 / 39 point-light blocks active'), findsOneWidget);
+        expect(
+          find.text('High point-light count (>20) may lag mobile GPUs'),
+          findsOneWidget,
+        );
 
-      // Disable Torches (syncWarmToTorch is active: 39 -> 33).
-      final torchesSwitch = switchForLabel('Torches');
-      await tester.ensureVisible(torchesSwitch);
-      await tester.tap(torchesSwitch);
-      await tester.pump();
-      expect(find.text('33 / 39 point-light blocks active'), findsOneWidget);
-      expect(
-        find.text('High point-light count (>20) may lag mobile GPUs'),
-        findsOneWidget,
-      );
+        // Disable Torches (syncWarmToTorch is active: 39 -> 33).
+        final torchesSwitch = switchForLabel('Torches');
+        await tester.ensureVisible(torchesSwitch);
+        await tester.tap(torchesSwitch);
+        await tester.pump();
+        expect(find.text('33 / 39 point-light blocks active'), findsOneWidget);
+        expect(
+          find.text('High point-light count (>20) may lag mobile GPUs'),
+          findsOneWidget,
+        );
 
-      // Disable Candles (17 blocks: 33 -> 16 <= 20).
-      final candlesSwitch = switchForLabel('Candles');
-      await tester.ensureVisible(candlesSwitch);
-      await tester.tap(candlesSwitch);
-      await tester.pump();
-      expect(find.text('16 / 39 point-light blocks active'), findsOneWidget);
-      expect(
-        find.text('High point-light count (>20) may lag mobile GPUs'),
-        findsNothing,
-      );
+        // Disable Candles (17 blocks: 33 -> 16 <= 20).
+        final candlesSwitch = switchForLabel('Candles');
+        await tester.ensureVisible(candlesSwitch);
+        await tester.tap(candlesSwitch);
+        await tester.pump();
+        expect(find.text('16 / 39 point-light blocks active'), findsOneWidget);
+        expect(
+          find.text('High point-light count (>20) may lag mobile GPUs'),
+          findsNothing,
+        );
 
-      // Disable Copper (9 blocks -> 7).
-      final copperSwitch = switchForLabel('Copper');
-      await tester.ensureVisible(copperSwitch);
-      await tester.tap(copperSwitch);
-      await tester.pump();
-      expect(find.text('7 / 39 point-light blocks active'), findsOneWidget);
-      expect(
-        find.text('High point-light count (>20) may lag mobile GPUs'),
-        findsNothing,
-      );
-    });
+        // Disable Copper (9 blocks -> 7).
+        final copperSwitch = switchForLabel('Copper');
+        await tester.ensureVisible(copperSwitch);
+        await tester.tap(copperSwitch);
+        await tester.pump();
+        expect(find.text('7 / 39 point-light blocks active'), findsOneWidget);
+        expect(
+          find.text('High point-light count (>20) may lag mobile GPUs'),
+          findsNothing,
+        );
+      },
+    );
 
-    testWidgets('Pack-wide and Experimental badges appear on marked controls',
-        (WidgetTester tester) async {
+    testWidgets('Pack-wide and Experimental badges appear on marked controls', (
+      WidgetTester tester,
+    ) async {
       await pumpEditor(tester);
 
       // Tab 1 (Light & Shadows): Orbital Tilt Angle has both Pack-wide and Experimental.
@@ -275,161 +285,172 @@ void main() {
       expect(find.text('Pack-wide'), findsWidgets);
     });
 
-    testWidgets('Legacy ShaderPresetConfig triggers migration notice snackbar',
-        (WidgetTester tester) async {
-      await pumpEditor(tester, presetConfig: kDefaultShaderPresets.first);
+    testWidgets(
+      'Legacy ShaderPresetConfig triggers migration notice snackbar',
+      (WidgetTester tester) async {
+        await pumpEditor(tester, presetConfig: kDefaultShaderPresets.first);
 
-      expect(
-        find.textContaining('settings are no longer supported'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('Export tab renders Validation Report and Pack Identity cleanly',
-        (WidgetTester tester) async {
-      // With <= 20 point-light blocks, Validation Report shows all checks passed.
-      const cleanCfg = VVShaderConfig(
-        lighting: LightingConfig(
-          torches: BlockLightGroup(
-            color: Color(0xFFFF8C32),
-            lightType: 'static_light',
-          ),
-          copper: BlockLightGroup(
-            color: Color(0xFFB8EF8D),
-            lightType: 'static_light',
-          ),
-          candles: BlockLightGroup(
-            color: Color(0xFFEFE39D),
-            lightType: 'static_light',
-          ),
-        ),
-      );
-      await pumpEditor(tester, initialVVConfig: cleanCfg);
-      await selectTab(tester, 8); // Export tab
-
-      expect(find.text('Validation Report'), findsOneWidget);
-      expect(
-        find.text('All schema, biome, and pack-wide checks passed!'),
-        findsOneWidget,
-      );
-
-      final identityCard = find.text('Pack Identity');
-      await tester.ensureVisible(identityCard);
-      expect(identityCard, findsOneWidget);
-    });
-
-    testWidgets('Sky tab switches large single-scene preview cleanly without text badges',
-        (WidgetTester tester) async {
-      await pumpEditor(tester);
-
-      // Default Noon single detailed preview renders without split columns or text badges.
-      expect(find.text('Noon Sky Settings'), findsOneWidget);
-      expect(find.text('SKY · MORNING TO NIGHT'), findsNothing);
-      expect(find.byKey(const Key('vv_sky_strip_0')), findsNothing);
-
-      // Tapping Morning, Evening, Night square cards updates active Sky Settings & preview.
-      await tester.tap(find.text('Morning'));
-      await tester.pumpAndSettle();
-      expect(find.text('Morning Sky Settings'), findsOneWidget);
-
-      await tester.tap(find.text('Evening'));
-      await tester.pumpAndSettle();
-      expect(find.text('Evening Sky Settings'), findsOneWidget);
-
-      await tester.tap(find.text('Night'));
-      await tester.pumpAndSettle();
-      expect(find.text('Night Sky Settings'), findsOneWidget);
-    });
-
-    testWidgets('Light tab preview responds to Sunlight phases, Cave, and Block Light items',
-        (WidgetTester tester) async {
-      await pumpEditor(tester);
-      await selectTab(tester, 1); // Light & Shadows tab
-
-      VVLightingPreviewBanner banner() =>
-          tester.widget<VVLightingPreviewBanner>(find.byType(VVLightingPreviewBanner));
-
-      expect(banner().mode, 0);
-      expect(banner().sunPhase, 0);
-
-      // Sun Color Time switches phase cleanly
-      await tester.tap(find.text('Evening'));
-      await tester.pumpAndSettle();
-      expect(banner().sunPhase, 1);
-
-      await tester.tap(find.text('Morning'));
-      await tester.pumpAndSettle();
-      expect(banner().sunPhase, 2);
-
-      await tester.tap(find.text('Night'));
-      await tester.pumpAndSettle();
-      expect(banner().sunPhase, 3);
-
-      // Cave mode
-      await tester.tap(find.text('Cave'));
-      await tester.pumpAndSettle();
-      expect(banner().mode, 1);
-      expect(find.text('Cave Brightness'), findsOneWidget);
-
-      // Block Lights mode + selecting Torch / Lanterns / Soul Fire / Candles
-      await tester.tap(find.text('Block Lights'));
-      await tester.pumpAndSettle();
-      expect(banner().mode, 2);
-
-      for (final entry in const [
-        (label: 'Lanterns', idx: 1),
-        (label: 'Soul Fire', idx: 2),
-        (label: 'Candles', idx: 3),
-        (label: 'Torches', idx: 0),
-      ]) {
-        final item = find.text(entry.label);
-        await tester.ensureVisible(item);
-        await tester.tap(item);
-        await tester.pumpAndSettle();
-        expect(banner().activeLightGroupIndex, entry.idx);
-      }
-    });
+        expect(
+          find.textContaining('settings are no longer supported'),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets(
-        'VVMinecraftGuideModal renders Green Theme with 5 horizontal steps & official screenshot slot',
-        (WidgetTester tester) async {
-      await pumpEditor(tester);
+      'Export tab renders Validation Report and Pack Identity cleanly',
+      (WidgetTester tester) async {
+        // With <= 20 point-light blocks, Validation Report shows all checks passed.
+        const cleanCfg = VVShaderConfig(
+          lighting: LightingConfig(
+            torches: BlockLightGroup(
+              color: Color(0xFFFF8C32),
+              lightType: 'static_light',
+            ),
+            copper: BlockLightGroup(
+              color: Color(0xFFB8EF8D),
+              lightType: 'static_light',
+            ),
+            candles: BlockLightGroup(
+              color: Color(0xFFEFE39D),
+              lightType: 'static_light',
+            ),
+          ),
+        );
+        await pumpEditor(tester, initialVVConfig: cleanCfg);
+        await selectTab(tester, 8); // Export tab
 
-      // Open guide modal via top help button (?)
-      final helpBtn = find.byTooltip('How to use in Minecraft');
-      expect(helpBtn, findsOneWidget);
-      await tester.tap(helpBtn);
-      await tester.pumpAndSettle();
+        expect(find.text('Validation Report'), findsOneWidget);
+        expect(
+          find.text('All schema, biome, and pack-wide checks passed!'),
+          findsOneWidget,
+        );
 
-      // Verify Green Theme Header & Guide
-      expect(find.text('MINECRAFT SHADER GUIDE'), findsOneWidget);
-      expect(find.text('1. GENERATE'), findsOneWidget);
-      expect(find.text('2. WHAT YOU GET'), findsOneWidget);
-      expect(find.text('3. IMPORT'), findsOneWidget);
-      expect(find.text('4. ACTIVATE'), findsOneWidget);
-      expect(find.text('5. PLAY'), findsOneWidget);
+        final identityCard = find.text('Pack Identity');
+        await tester.ensureVisible(identityCard);
+        expect(identityCard, findsOneWidget);
+      },
+    );
 
-      // Verify official screenshot slot
-      expect(find.text('OFFICIAL SCREENSHOT'), findsOneWidget);
+    testWidgets(
+      'Sky tab switches large single-scene preview cleanly without text badges',
+      (WidgetTester tester) async {
+        await pumpEditor(tester);
 
-      // Tap NEXT STEP > to advance to Step 2
-      await tester.tap(find.text('NEXT STEP >'));
-      await tester.pumpAndSettle();
-      expect(find.text('STEP 02'), findsOneWidget);
-      expect(find.text('PREV'), findsOneWidget);
+        // Default Noon single detailed preview renders without split columns or text badges.
+        expect(find.text('Noon Sky Settings'), findsOneWidget);
+        expect(find.text('SKY · MORNING TO NIGHT'), findsNothing);
+        expect(find.byKey(const Key('vv_sky_strip_0')), findsNothing);
 
-      // Tap direct tab "5. PLAY" after ensuring it is visible in the horizontal scroll view
-      final playTab = find.text('5. PLAY');
-      await tester.ensureVisible(playTab);
-      await tester.tap(playTab);
-      await tester.pumpAndSettle();
-      expect(find.text('STEP 05'), findsOneWidget);
-      expect(find.text('READY TO PLAY ✓'), findsOneWidget);
+        // Tapping Morning, Evening, Night square cards updates active Sky Settings & preview.
+        await tester.tap(find.text('Morning'));
+        await tester.pumpAndSettle();
+        expect(find.text('Morning Sky Settings'), findsOneWidget);
 
-      // Tap READY TO PLAY ✓ to dismiss modal
-      await tester.tap(find.text('READY TO PLAY ✓'));
-      await tester.pumpAndSettle();
-      expect(find.text('MINECRAFT SHADER GUIDE'), findsNothing);
-    });
+        await tester.tap(find.text('Evening'));
+        await tester.pumpAndSettle();
+        expect(find.text('Evening Sky Settings'), findsOneWidget);
+
+        await tester.tap(find.text('Night'));
+        await tester.pumpAndSettle();
+        expect(find.text('Night Sky Settings'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Light tab preview responds to Sunlight phases, Cave, and Block Light items',
+      (WidgetTester tester) async {
+        await pumpEditor(tester);
+        await selectTab(tester, 1); // Light & Shadows tab
+
+        VVLightingPreviewBanner banner() =>
+            tester.widget<VVLightingPreviewBanner>(
+              find.byType(VVLightingPreviewBanner),
+            );
+
+        expect(banner().mode, 0);
+        expect(banner().sunPhase, 0);
+
+        // Sun Color Time switches phase cleanly
+        await tester.tap(find.text('Evening'));
+        await tester.pumpAndSettle();
+        expect(banner().sunPhase, 1);
+
+        await tester.tap(find.text('Morning'));
+        await tester.pumpAndSettle();
+        expect(banner().sunPhase, 2);
+
+        await tester.tap(find.text('Night'));
+        await tester.pumpAndSettle();
+        expect(banner().sunPhase, 3);
+
+        // Cave mode
+        await tester.tap(find.text('Cave'));
+        await tester.pumpAndSettle();
+        expect(banner().mode, 1);
+        expect(find.text('Cave Brightness'), findsOneWidget);
+
+        // Block Lights mode + selecting Torch / Lanterns / Soul Fire / Candles
+        await tester.tap(find.text('Block Lights'));
+        await tester.pumpAndSettle();
+        expect(banner().mode, 2);
+
+        for (final entry in const [
+          (label: 'Lanterns', idx: 1),
+          (label: 'Soul Fire', idx: 2),
+          (label: 'Candles', idx: 3),
+          (label: 'Torches', idx: 0),
+        ]) {
+          final item = find.text(entry.label);
+          await tester.ensureVisible(item);
+          await tester.tap(item);
+          await tester.pumpAndSettle();
+          expect(banner().activeLightGroupIndex, entry.idx);
+        }
+      },
+    );
+
+    testWidgets(
+      'VVMinecraftGuideModal renders Green Theme with 5 horizontal steps & official screenshot slot',
+      (WidgetTester tester) async {
+        await pumpEditor(tester);
+
+        // Open guide modal via top help button (?)
+        final helpBtn = find.byTooltip('How to use in Minecraft');
+        expect(helpBtn, findsOneWidget);
+        await tester.tap(helpBtn);
+        await tester.pumpAndSettle();
+
+        // Verify Green Theme Header & Guide
+        expect(find.text('MINECRAFT SHADER GUIDE'), findsOneWidget);
+        expect(find.text('1. GENERATE'), findsOneWidget);
+        expect(find.text('2. WHAT YOU GET'), findsOneWidget);
+        expect(find.text('3. IMPORT'), findsOneWidget);
+        expect(find.text('4. ACTIVATE'), findsOneWidget);
+        expect(find.text('5. PLAY'), findsOneWidget);
+
+        // Verify official screenshot slot
+        expect(find.text('OFFICIAL SCREENSHOT'), findsOneWidget);
+
+        // Tap NEXT STEP > to advance to Step 2
+        await tester.tap(find.text('NEXT STEP >'));
+        await tester.pumpAndSettle();
+        expect(find.text('STEP 02'), findsOneWidget);
+        expect(find.text('PREV'), findsOneWidget);
+
+        // Tap direct tab "5. PLAY" after ensuring it is visible in the horizontal scroll view
+        final playTab = find.text('5. PLAY');
+        await tester.ensureVisible(playTab);
+        await tester.tap(playTab);
+        await tester.pumpAndSettle();
+        expect(find.text('STEP 05'), findsOneWidget);
+        expect(find.text('READY TO PLAY ✓'), findsOneWidget);
+
+        // Tap READY TO PLAY ✓ to dismiss modal
+        await tester.tap(find.text('READY TO PLAY ✓'));
+        await tester.pumpAndSettle();
+        expect(find.text('MINECRAFT SHADER GUIDE'), findsNothing);
+      },
+    );
   });
 }

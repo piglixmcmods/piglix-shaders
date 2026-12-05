@@ -20,9 +20,17 @@ void main() {
     test('1. manifest.json conforms to Bedrock V2 schema', () {
       final subpacks = [
         {'folder_name': 'low', 'name': 'Low (Performance)', 'memory_tier': 6},
-        {'folder_name': 'medium', 'name': 'Medium (Balanced)', 'memory_tier': 12},
+        {
+          'folder_name': 'medium',
+          'name': 'Medium (Balanced)',
+          'memory_tier': 12,
+        },
         {'folder_name': 'high', 'name': 'High (Quality)', 'memory_tier': 18},
-        {'folder_name': 'ultra', 'name': 'Ultra (Cinematic)', 'memory_tier': 32},
+        {
+          'folder_name': 'ultra',
+          'name': 'Ultra (Cinematic)',
+          'memory_tier': 32,
+        },
         {'folder_name': 'lite', 'name': 'Lite Style', 'memory_tier': 1},
       ];
       final manifest = generateManifest(
@@ -50,8 +58,12 @@ void main() {
     test('2. atmospherics/atmospherics.json conforms to 1.21.40 schema', () {
       final atmo = generateAtmospherics(defaultCfg);
       expect(atmo['format_version'], '1.21.40');
-      final settings = atmo['minecraft:atmosphere_settings'] as Map<String, dynamic>;
-      expect(settings['description']['identifier'], 'piglix_shader:global_atmosphere');
+      final settings =
+          atmo['minecraft:atmosphere_settings'] as Map<String, dynamic>;
+      expect(
+        settings['description']['identifier'],
+        'piglix_shader:global_atmosphere',
+      );
 
       final zenith = settings['sky_zenith_color'] as Map<String, dynamic>;
       final horizon = settings['sky_horizon_color'] as Map<String, dynamic>;
@@ -88,7 +100,8 @@ void main() {
       final s = lighting['minecraft:lighting_settings'] as Map<String, dynamic>;
       expect(s['description']['identifier'], 'piglix_shader:global');
 
-      final orbital = s['directional_lights']['orbital'] as Map<String, dynamic>;
+      final orbital =
+          s['directional_lights']['orbital'] as Map<String, dynamic>;
       expect(orbital['orbital_offset_degrees'], 55.0);
 
       final sun = orbital['sun'] as Map<String, dynamic>;
@@ -110,33 +123,48 @@ void main() {
       expect(sky['intensity'], 0.3);
     });
 
-    test('4. water/*.json contains ONLY minecraft:water_settings valid fields', () {
-      final presets = [
-        defaultCfg.waterTropical,
-        defaultCfg.waterOcean,
-        defaultCfg.waterDeepOcean,
-        defaultCfg.waterRiver,
-        defaultCfg.waterSwamp,
-      ];
+    test(
+      '4. water/*.json contains ONLY minecraft:water_settings valid fields',
+      () {
+        final presets = [
+          defaultCfg.waterTropical,
+          defaultCfg.waterOcean,
+          defaultCfg.waterDeepOcean,
+          defaultCfg.waterRiver,
+          defaultCfg.waterSwamp,
+        ];
 
-      for (final p in presets) {
-        final w = generateWater(p, packSlug: 'piglix_shader', global: defaultCfg.waterGlobal);
-        expect(w['format_version'], '1.21.80');
-        final ws = w['minecraft:water_settings'] as Map<String, dynamic>;
+        for (final p in presets) {
+          final w = generateWater(
+            p,
+            packSlug: 'piglix_shader',
+            global: defaultCfg.waterGlobal,
+          );
+          expect(w['format_version'], '1.21.80');
+          final ws = w['minecraft:water_settings'] as Map<String, dynamic>;
 
-        // Must contain only description, particle_concentrations, caustics, waves
-        expect(ws.keys, unorderedEquals(['description', 'particle_concentrations', 'caustics', 'waves']));
-        expect(ws.containsKey('surface_color'), isFalse);
-        expect(ws.containsKey('deep_color'), isFalse);
+          // Must contain only description, particle_concentrations, caustics, waves
+          expect(
+            ws.keys,
+            unorderedEquals([
+              'description',
+              'particle_concentrations',
+              'caustics',
+              'waves',
+            ]),
+          );
+          expect(ws.containsKey('surface_color'), isFalse);
+          expect(ws.containsKey('deep_color'), isFalse);
 
-        final caustics = ws['caustics'] as Map<String, dynamic>;
-        expect(caustics['power'], inInclusiveRange(1, 6));
-        expect(caustics['enabled'], isTrue);
+          final caustics = ws['caustics'] as Map<String, dynamic>;
+          expect(caustics['power'], inInclusiveRange(1, 6));
+          expect(caustics['enabled'], isTrue);
 
-        final waves = ws['waves'] as Map<String, dynamic>;
-        expect(waves['depth'], inInclusiveRange(0.0, 3.0));
-      }
-    });
+          final waves = ws['waves'] as Map<String, dynamic>;
+          expect(waves['depth'], inInclusiveRange(0.0, 3.0));
+        }
+      },
+    );
 
     test('5. fogs/fog_overworld.json conforms to 1.21.90 schema', () {
       final fog = generateFog(defaultCfg, 'fog_overworld');
@@ -167,78 +195,127 @@ void main() {
       final pbr = generatePbr(defaultCfg);
       expect(pbr['format_version'], '1.21.40');
       final ps = pbr['minecraft:pbr_fallback_settings'] as Map<String, dynamic>;
-      final mers = ps['blocks']['global_metalness_emissive_roughness_subsurface'] as List;
+      final mers =
+          ps['blocks']['global_metalness_emissive_roughness_subsurface']
+              as List;
       expect(mers, [0, 0, 255, 0]);
-      expect(ps['actors']['global_metalness_emissive_roughness_subsurface'], [0, 0, 255, 0]);
-      expect(ps['particles']['global_metalness_emissive_roughness_subsurface'], [0, 0, 255, 0]);
-      expect(ps['items']['global_metalness_emissive_roughness_subsurface'], [0, 0, 255, 0]);
+      expect(ps['actors']['global_metalness_emissive_roughness_subsurface'], [
+        0,
+        0,
+        255,
+        0,
+      ]);
+      expect(
+        ps['particles']['global_metalness_emissive_roughness_subsurface'],
+        [0, 0, 255, 0],
+      );
+      expect(ps['items']['global_metalness_emissive_roughness_subsurface'], [
+        0,
+        0,
+        255,
+        0,
+      ]);
     });
 
     test('8. color_grading/color_grading.json conforms to 1.21.90 schema', () {
-      final cg = generateColorGrading(defaultCfg.colorGrading, 'piglix_shader:color_grading');
+      final cg = generateColorGrading(
+        defaultCfg.colorGrading,
+        'piglix_shader:color_grading',
+      );
       expect(cg['format_version'], '1.21.90');
-      final cgs = cg['minecraft:color_grading_settings'] as Map<String, dynamic>;
+      final cgs =
+          cg['minecraft:color_grading_settings'] as Map<String, dynamic>;
       expect(cgs['color_grading']['temperature']['enabled'], isA<bool>());
       expect(cgs['tone_mapping']['operator'], 'hable');
     });
 
-    test('9. local_lighting/local_lighting.json enforces valid Bedrock block IDs and point/static split', () {
-      final ll = generateLocalLighting(defaultCfg);
-      expect(ll['format_version'], '1.21.120');
-      final blocks = ll['minecraft:local_light_settings'] as Map<String, dynamic>;
+    test(
+      '9. local_lighting/local_lighting.json enforces valid Bedrock block IDs and point/static split',
+      () {
+        final ll = generateLocalLighting(defaultCfg);
+        expect(ll['format_version'], '1.21.120');
+        final blocks =
+            ll['minecraft:local_light_settings'] as Map<String, dynamic>;
 
-      // Check torches
-      expect(blocks.containsKey('minecraft:torch'), isTrue);
-      expect(blocks.containsKey('minecraft:wall_torch'), isFalse);
+        // Check torches
+        expect(blocks.containsKey('minecraft:torch'), isTrue);
+        expect(blocks.containsKey('minecraft:wall_torch'), isFalse);
 
-      // Check Soul group split:
-      // soul_torch and soul_lantern may be point_light
-      expect(blocks['minecraft:soul_torch']['light_type'], 'point_light');
-      expect(blocks['minecraft:soul_lantern']['light_type'], 'point_light');
+        // Check Soul group split:
+        // soul_torch and soul_lantern may be point_light
+        expect(blocks['minecraft:soul_torch']['light_type'], 'point_light');
+        expect(blocks['minecraft:soul_lantern']['light_type'], 'point_light');
 
-      // soul_fire, soul_campfire, crying_obsidian, respawn_anchor must be static_light
-      expect(blocks['minecraft:soul_fire']['light_type'], 'static_light');
-      expect(blocks['minecraft:soul_campfire']['light_type'], 'static_light');
-      expect(blocks['minecraft:crying_obsidian']['light_type'], 'static_light');
-      expect(blocks['minecraft:respawn_anchor']['light_type'], 'static_light');
+        // soul_fire, soul_campfire, crying_obsidian, respawn_anchor must be static_light
+        expect(blocks['minecraft:soul_fire']['light_type'], 'static_light');
+        expect(blocks['minecraft:soul_campfire']['light_type'], 'static_light');
+        expect(
+          blocks['minecraft:crying_obsidian']['light_type'],
+          'static_light',
+        );
+        expect(
+          blocks['minecraft:respawn_anchor']['light_type'],
+          'static_light',
+        );
 
-      // Area emitters: copper_bulb must be static_light
-      expect(blocks['minecraft:copper_bulb']['light_type'], 'static_light');
-    });
+        // Area emitters: copper_bulb must be static_light
+        expect(blocks['minecraft:copper_bulb']['light_type'], 'static_light');
+      },
+    );
 
-    test('10. Client biomes plains, hell, the_end preserve vanilla sky_color and assign VV IDs', () {
-      final plains = kVanillaBiomeById['plains']!;
-      final hell = kVanillaBiomeById['hell']!;
-      final theEnd = kVanillaBiomeById['the_end']!;
+    test(
+      '10. Client biomes plains, hell, the_end preserve vanilla sky_color and assign VV IDs',
+      () {
+        final plains = kVanillaBiomeById['plains']!;
+        final hell = kVanillaBiomeById['hell']!;
+        final theEnd = kVanillaBiomeById['the_end']!;
 
-      final plainsJson = generateClientBiome(plains, defaultCfg);
-      final hellJson = generateClientBiome(hell, defaultCfg);
-      final endJson = generateClientBiome(theEnd, defaultCfg);
+        final plainsJson = generateClientBiome(plains, defaultCfg);
+        final hellJson = generateClientBiome(hell, defaultCfg);
+        final endJson = generateClientBiome(theEnd, defaultCfg);
 
-      final plainsComps = plainsJson['minecraft:client_biome']['components'] as Map<String, dynamic>;
-      final hellComps = hellJson['minecraft:client_biome']['components'] as Map<String, dynamic>;
-      final endComps = endJson['minecraft:client_biome']['components'] as Map<String, dynamic>;
+        final plainsComps =
+            plainsJson['minecraft:client_biome']['components']
+                as Map<String, dynamic>;
+        final hellComps =
+            hellJson['minecraft:client_biome']['components']
+                as Map<String, dynamic>;
+        final endComps =
+            endJson['minecraft:client_biome']['components']
+                as Map<String, dynamic>;
 
-      // #78: Plains (Overworld) must NOT inject synthetic sky_color
-      expect(plainsComps.containsKey('minecraft:sky_color'), isFalse);
+        // #78: Plains (Overworld) must NOT inject synthetic sky_color
+        expect(plainsComps.containsKey('minecraft:sky_color'), isFalse);
 
-      // #78: The End must keep vanilla sky_color (#000000)
-      expect(endComps['minecraft:sky_color']['sky_color'], '#000000');
+        // #78: The End must keep vanilla sky_color (#000000)
+        expect(endComps['minecraft:sky_color']['sky_color'], '#000000');
 
-      // All 3 have valid VV identifiers
-      expect(plainsComps['minecraft:atmosphere_identifier']['atmosphere_identifier'], 'piglix_shader:global_atmosphere');
-      expect(hellComps['minecraft:atmosphere_identifier']['atmosphere_identifier'], 'piglix_shader:hell_atmosphere');
-      expect(endComps['minecraft:atmosphere_identifier']['atmosphere_identifier'], 'piglix_shader:end_atmosphere');
+        // All 3 have valid VV identifiers
+        expect(
+          plainsComps['minecraft:atmosphere_identifier']['atmosphere_identifier'],
+          'piglix_shader:global_atmosphere',
+        );
+        expect(
+          hellComps['minecraft:atmosphere_identifier']['atmosphere_identifier'],
+          'piglix_shader:hell_atmosphere',
+        );
+        expect(
+          endComps['minecraft:atmosphere_identifier']['atmosphere_identifier'],
+          'piglix_shader:end_atmosphere',
+        );
 
-      // Water appearance surface_color in client biome
-      expect(
-        (plainsComps['minecraft:water_appearance']['surface_color'] as String).toLowerCase(),
-        '#44aff5',
-      );
-      expect(
-        (endComps['minecraft:water_appearance']['surface_color'] as String).toLowerCase(),
-        '#62529e',
-      );
-    });
+        // Water appearance surface_color in client biome
+        expect(
+          (plainsComps['minecraft:water_appearance']['surface_color'] as String)
+              .toLowerCase(),
+          '#44aff5',
+        );
+        expect(
+          (endComps['minecraft:water_appearance']['surface_color'] as String)
+              .toLowerCase(),
+          '#62529e',
+        );
+      },
+    );
   });
 }

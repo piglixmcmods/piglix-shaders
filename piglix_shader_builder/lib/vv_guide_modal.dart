@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'minecraft_icons.dart';
 import 'vv_tab_previews.dart';
@@ -6,11 +7,11 @@ import 'analytics_service.dart';
 /// Official Screenshot Asset Registry.
 /// Defaults to authentic in-game Minecraft and Piglix Builder screenshots.
 class OfficialGuideScreenshots {
-  static String? step1Generate = 'assets/guide/step1_generate.png';
-  static String? step2WhatYouGet = 'assets/guide/step2_what_you_get.png';
-  static String? step3Import = 'assets/guide/step3_import.png';
-  static String? step4Activate = 'assets/guide/step4_activate.png';
-  static String? step5Play = 'assets/guide/step5_play.png';
+  static String? step1Generate = 'assets/guide/step1_generate.webp';
+  static String? step2WhatYouGet = 'assets/guide/step2_what_you_get.webp';
+  static String? step3Import = 'assets/guide/step3_import.webp';
+  static String? step4Activate = 'assets/guide/step4_activate.webp';
+  static String? step5Play = 'assets/guide/step5_play.webp';
 
   // Backwards compatibility aliases
   static String? get step1Import => step3Import;
@@ -81,7 +82,7 @@ final List<_GuideStep> _kGuideSteps = [
       'Tap "GENERATE .MCPACK" on the Export tab to compile.',
     ],
     icon: VoxelIconType.goldBlock,
-    fileName: 'step1_generate.png',
+    fileName: 'step1_generate.webp',
     getAsset: () => OfficialGuideScreenshots.step1Generate,
   ),
   _GuideStep(
@@ -97,7 +98,7 @@ final List<_GuideStep> _kGuideSteps = [
       'Volumetric mist & cinematic ACES color grading.',
     ],
     icon: VoxelIconType.chest,
-    fileName: 'step2_what_you_get.png',
+    fileName: 'step2_what_you_get.webp',
     getAsset: () => OfficialGuideScreenshots.step2WhatYouGet,
   ),
   _GuideStep(
@@ -112,7 +113,7 @@ final List<_GuideStep> _kGuideSteps = [
       'Minecraft will open showing "Import Started..." then "Successfully imported".',
     ],
     icon: VoxelIconType.pickaxe,
-    fileName: 'step3_import.png',
+    fileName: 'step3_import.webp',
     getAsset: () => OfficialGuideScreenshots.step3Import,
   ),
   _GuideStep(
@@ -128,7 +129,7 @@ final List<_GuideStep> _kGuideSteps = [
       'Make sure your pack is at the very TOP of ACTIVE packs.',
     ],
     icon: VoxelIconType.gear,
-    fileName: 'step4_activate.png',
+    fileName: 'step4_activate.webp',
     getAsset: () => OfficialGuideScreenshots.step4Activate,
   ),
   _GuideStep(
@@ -144,7 +145,7 @@ final List<_GuideStep> _kGuideSteps = [
       'Launch any world and enjoy your custom shaders!',
     ],
     icon: VoxelIconType.sparkles,
-    fileName: 'step5_play.png',
+    fileName: 'step5_play.webp',
     getAsset: () => OfficialGuideScreenshots.step5Play,
   ),
 ];
@@ -244,7 +245,11 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
                     onPageChanged: (i) => setState(() => _currentStep = i),
                     itemCount: _kGuideSteps.length,
                     itemBuilder: (ctx, index) {
-                      return _buildStepPage(ctx, _kGuideSteps[index], isCompact);
+                      return _buildStepPage(
+                        ctx,
+                        _kGuideSteps[index],
+                        isCompact,
+                      );
                     },
                   ),
                 ),
@@ -318,7 +323,11 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
           ),
           IconButton(
             onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 22),
+            icon: const Icon(
+              Icons.close_rounded,
+              color: Colors.white70,
+              size: 22,
+            ),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             splashRadius: 20,
@@ -336,12 +345,19 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
       decoration: BoxDecoration(
         color: _kGreenPrimary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _kGreenPrimary.withValues(alpha: 0.50), width: 1.4),
+        border: Border.all(
+          color: _kGreenPrimary.withValues(alpha: 0.50),
+          width: 1.4,
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.lightbulb_outline_rounded, size: 18, color: _kGreenAccent),
+          const Icon(
+            Icons.lightbulb_outline_rounded,
+            size: 18,
+            color: _kGreenAccent,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -395,7 +411,10 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 220),
                   curve: Curves.easeInOut,
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 7,
+                  ),
                   decoration: BoxDecoration(
                     color: _currentStep == i
                         ? _kGreenPrimary
@@ -424,7 +443,9 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
                           fontSize: isCompact ? 11.0 : 12.0,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.3,
-                          color: _currentStep == i ? Colors.black : Colors.white70,
+                          color: _currentStep == i
+                              ? Colors.black
+                              : Colors.white70,
                         ),
                       ),
                     ],
@@ -498,7 +519,11 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.folder_open_rounded, size: 15, color: _kGreenAccent),
+                const Icon(
+                  Icons.folder_open_rounded,
+                  size: 15,
+                  color: _kGreenAccent,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -601,7 +626,9 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
         color: const Color(0xFF070B10),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFF22C55E), // Solid, highly visible Piglix green border
+          color: const Color(
+            0xFF22C55E,
+          ), // Solid, highly visible Piglix green border
           width: 2.5,
         ),
         boxShadow: [
@@ -621,7 +648,9 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
       foregroundDecoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFF22C55E), // Crisp foreground overlay so corners are 100% visible
+          color: const Color(
+            0xFF22C55E,
+          ), // Crisp foreground overlay so corners are 100% visible
           width: 2.5,
         ),
       ),
@@ -634,16 +663,21 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
               Image.asset(
                 effectivePath,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Image.network(
-                  'public/guide/$fileName',
-                  fit: BoxFit.cover,
-                  errorBuilder: (c, e, s) => Image.network(
-                    'guide/$fileName',
+                cacheWidth: 960,
+                errorBuilder: (context, error, stackTrace) {
+                  if (!kIsWeb) return _buildEmptySlotContent(fileName, accent);
+                  final webPng = fileName.replaceAll('.webp', '.png');
+                  return Image.network(
+                    'public/guide/$webPng',
                     fit: BoxFit.cover,
-                    errorBuilder: (c2, e2, s2) =>
-                        _buildEmptySlotContent(fileName, accent),
-                  ),
-                ),
+                    errorBuilder: (c, e, s) => Image.network(
+                      'guide/$webPng',
+                      fit: BoxFit.cover,
+                      errorBuilder: (c2, e2, s2) =>
+                          _buildEmptySlotContent(fileName, accent),
+                    ),
+                  );
+                },
               )
             else
               _buildEmptySlotContent(fileName, accent),
@@ -673,10 +707,7 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.88),
                   borderRadius: BorderRadius.circular(5),
-                  border: Border.all(
-                    color: _kGreenAccent,
-                    width: 1.0,
-                  ),
+                  border: Border.all(color: _kGreenAccent, width: 1.0),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.5),
@@ -725,13 +756,12 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
             decoration: BoxDecoration(
               color: accent.withValues(alpha: 0.12),
               shape: BoxShape.circle,
-              border: Border.all(color: accent.withValues(alpha: 0.4), width: 1.2),
+              border: Border.all(
+                color: accent.withValues(alpha: 0.4),
+                width: 1.2,
+              ),
             ),
-            child: Icon(
-              Icons.photo_camera_outlined,
-              size: 18,
-              color: accent,
-            ),
+            child: Icon(Icons.photo_camera_outlined, size: 18, color: accent),
           ),
           const SizedBox(height: 7),
           const Text(
@@ -745,10 +775,7 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
           const SizedBox(height: 3),
           Text(
             'assets/guide/$fileName',
-            style: const TextStyle(
-              color: Colors.white54,
-              fontSize: 10,
-            ),
+            style: const TextStyle(color: Colors.white54, fontSize: 10),
             textAlign: TextAlign.center,
           ),
         ],
@@ -774,7 +801,10 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
               onTap: () => _goToStep(_currentStep - 1),
               behavior: HitTestBehavior.opaque,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFF131B26),
                   borderRadius: BorderRadius.circular(6),
@@ -783,7 +813,11 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.arrow_back_rounded, size: 14, color: Colors.white70),
+                    Icon(
+                      Icons.arrow_back_rounded,
+                      size: 14,
+                      color: Colors.white70,
+                    ),
                     SizedBox(width: 4),
                     Text(
                       'PREV',
@@ -812,7 +846,9 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
                     width: _currentStep == i ? 18 : 6,
                     height: 6,
                     decoration: BoxDecoration(
-                      color: _currentStep == i ? _kGreenPrimary : Colors.white24,
+                      color: _currentStep == i
+                          ? _kGreenPrimary
+                          : Colors.white24,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),

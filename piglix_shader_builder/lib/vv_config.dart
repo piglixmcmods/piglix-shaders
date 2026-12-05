@@ -131,7 +131,8 @@ class VVShaderConfig {
     this.configVersion = currentVersion,
     this.biomeListVersion = currentBiomeListVersion,
     this.packName = 'Piglix Shader',
-    this.packDescription = 'Piglix Vibrant Visuals · Bedrock Deferred PBR Shader',
+    this.packDescription =
+        'Piglix Vibrant Visuals · Bedrock Deferred PBR Shader',
     this.packVersion = const [1, 0, 0],
     this.exportTarget = VVExportTarget.wide,
     this.atmosphere = const AtmosphereConfig(),
@@ -312,8 +313,9 @@ class AtmosphereConfig {
       autoDeriveZenith ? deriveZenithFromHorizon(sunsetHorizon) : sunsetZenith;
   Color get effectiveNightZenith =>
       autoDeriveZenith ? deriveZenithFromHorizon(nightHorizon) : nightZenith;
-  Color get effectiveSunriseZenith =>
-      autoDeriveZenith ? deriveZenithFromHorizon(sunriseHorizon) : sunriseZenith;
+  Color get effectiveSunriseZenith => autoDeriveZenith
+      ? deriveZenithFromHorizon(sunriseHorizon)
+      : sunriseZenith;
 
   /// Simple UI helper: sets Horizon haze scale (`0.0..2.0`).
   AtmosphereConfig withSimpleHorizonHaze(double scale) =>
@@ -422,10 +424,7 @@ class BlockLightGroup {
   /// `'point_light'` (casts real-time point light) or `'static_light'`.
   final String lightType;
 
-  const BlockLightGroup({
-    required this.color,
-    this.lightType = 'point_light',
-  });
+  const BlockLightGroup({required this.color, this.lightType = 'point_light'});
 
   bool get isPointLight => lightType == 'point_light';
 
@@ -1138,138 +1137,138 @@ class WaterPresetConfig {
 
   /// Preset 1: Tropical → `water/water_tropical.json`, `<slug>:water_tropical`
   const WaterPresetConfig.tropical()
-      : this(
-          identifier: 'water_tropical',
-          fileName: 'water/water_tropical.json',
-          cdom: 2.94,
-          chlorophyll: 0.0035,
-          suspendedSediment: 0.93,
-          biomeWaterColorContribution: 0.5,
-          causticsEnabled: true,
-          causticsFrameLength: 0.0315,
-          causticsScale: 0.13,
-          causticsPower: 1,
-          wavesEnabled: true,
-          wavesFrequency: 1.338,
-          wavesOctaves: 16,
-          wavesDepth: 0.074,
-          wavesSampleWidth: 0.115,
-          wavesSpeed: 2.383,
-          wavesPull: 0.35,
-          wavesMix: 0.31,
-          wavesFrequencyScaling: 1.22,
-          wavesSpeedScaling: 1.11,
-          wavesDirectionIncrement: 80,
-          wavesShape: 3.393,
-        );
+    : this(
+        identifier: 'water_tropical',
+        fileName: 'water/water_tropical.json',
+        cdom: 2.94,
+        chlorophyll: 0.0035,
+        suspendedSediment: 0.93,
+        biomeWaterColorContribution: 0.5,
+        causticsEnabled: true,
+        causticsFrameLength: 0.0315,
+        causticsScale: 0.13,
+        causticsPower: 1,
+        wavesEnabled: true,
+        wavesFrequency: 1.338,
+        wavesOctaves: 16,
+        wavesDepth: 0.074,
+        wavesSampleWidth: 0.115,
+        wavesSpeed: 2.383,
+        wavesPull: 0.35,
+        wavesMix: 0.31,
+        wavesFrequencyScaling: 1.22,
+        wavesSpeedScaling: 1.11,
+        wavesDirectionIncrement: 80,
+        wavesShape: 3.393,
+      );
 
   /// Preset 2: Ocean (separate file & id!) → `water/water_ocean.json`, `<slug>:water_ocean`
   const WaterPresetConfig.ocean()
-      : this(
-          identifier: 'water_ocean',
-          fileName: 'water/water_ocean.json',
-          cdom: 3.5,
-          chlorophyll: 0.005,
-          suspendedSediment: 0.5,
-          biomeWaterColorContribution: 0.45,
-          causticsEnabled: true,
-          causticsFrameLength: 0.0315,
-          causticsScale: 0.13,
-          causticsPower: 1,
-          wavesEnabled: true,
-          wavesFrequency: 1.338,
-          wavesOctaves: 16,
-          wavesDepth: 0.085,
-          wavesSampleWidth: 0.115,
-          wavesSpeed: 2.383,
-          wavesPull: 0.35,
-          wavesMix: 0.31,
-          wavesFrequencyScaling: 1.22,
-          wavesSpeedScaling: 1.11,
-          wavesDirectionIncrement: 80,
-          wavesShape: 3.393,
-        );
+    : this(
+        identifier: 'water_ocean',
+        fileName: 'water/water_ocean.json',
+        cdom: 3.5,
+        chlorophyll: 0.005,
+        suspendedSediment: 0.5,
+        biomeWaterColorContribution: 0.45,
+        causticsEnabled: true,
+        causticsFrameLength: 0.0315,
+        causticsScale: 0.13,
+        causticsPower: 1,
+        wavesEnabled: true,
+        wavesFrequency: 1.338,
+        wavesOctaves: 16,
+        wavesDepth: 0.085,
+        wavesSampleWidth: 0.115,
+        wavesSpeed: 2.383,
+        wavesPull: 0.35,
+        wavesMix: 0.31,
+        wavesFrequencyScaling: 1.22,
+        wavesSpeedScaling: 1.11,
+        wavesDirectionIncrement: 80,
+        wavesShape: 3.393,
+      );
 
   /// Preset 3: Deep Ocean → `water/water_deep_ocean.json`, `<slug>:water_deep_ocean`
   const WaterPresetConfig.deepOcean()
-      : this(
-          identifier: 'water_deep_ocean',
-          fileName: 'water/water_deep_ocean.json',
-          cdom: 9.0,
-          chlorophyll: 2.0,
-          suspendedSediment: 6.6,
-          biomeWaterColorContribution: 0.35,
-          causticsEnabled: true,
-          causticsFrameLength: 0.0315,
-          causticsScale: 0.13,
-          causticsPower: 1,
-          wavesEnabled: true,
-          wavesFrequency: 0.58,
-          wavesOctaves: 16,
-          wavesDepth: 0.465,
-          wavesSampleWidth: 0.01,
-          wavesSpeed: 0.683,
-          wavesPull: 0.31,
-          wavesMix: 0.16,
-          wavesFrequencyScaling: 1.18,
-          wavesSpeedScaling: 1.1,
-          wavesDirectionIncrement: 80,
-          wavesShape: 2.393,
-        );
+    : this(
+        identifier: 'water_deep_ocean',
+        fileName: 'water/water_deep_ocean.json',
+        cdom: 9.0,
+        chlorophyll: 2.0,
+        suspendedSediment: 6.6,
+        biomeWaterColorContribution: 0.35,
+        causticsEnabled: true,
+        causticsFrameLength: 0.0315,
+        causticsScale: 0.13,
+        causticsPower: 1,
+        wavesEnabled: true,
+        wavesFrequency: 0.58,
+        wavesOctaves: 16,
+        wavesDepth: 0.465,
+        wavesSampleWidth: 0.01,
+        wavesSpeed: 0.683,
+        wavesPull: 0.31,
+        wavesMix: 0.16,
+        wavesFrequencyScaling: 1.18,
+        wavesSpeedScaling: 1.1,
+        wavesDirectionIncrement: 80,
+        wavesShape: 2.393,
+      );
 
   /// Preset 4: River → `water/water_river.json`, `<slug>:water_river`
   const WaterPresetConfig.river()
-      : this(
-          identifier: 'water_river',
-          fileName: 'water/water_river.json',
-          cdom: 0.0,
-          chlorophyll: 0.0,
-          suspendedSediment: 0.0,
-          biomeWaterColorContribution: 0.55,
-          causticsEnabled: true,
-          causticsFrameLength: 0.0315,
-          causticsScale: 0.13,
-          causticsPower: 1,
-          wavesEnabled: true,
-          wavesFrequency: 0.58,
-          wavesOctaves: 16,
-          wavesDepth: 0.465,
-          wavesSampleWidth: 0.01,
-          wavesSpeed: 0.683,
-          wavesPull: 0.31,
-          wavesMix: 0.16,
-          wavesFrequencyScaling: 1.18,
-          wavesSpeedScaling: 1.1,
-          wavesDirectionIncrement: 80,
-          wavesShape: 2.393,
-        );
+    : this(
+        identifier: 'water_river',
+        fileName: 'water/water_river.json',
+        cdom: 0.0,
+        chlorophyll: 0.0,
+        suspendedSediment: 0.0,
+        biomeWaterColorContribution: 0.55,
+        causticsEnabled: true,
+        causticsFrameLength: 0.0315,
+        causticsScale: 0.13,
+        causticsPower: 1,
+        wavesEnabled: true,
+        wavesFrequency: 0.58,
+        wavesOctaves: 16,
+        wavesDepth: 0.465,
+        wavesSampleWidth: 0.01,
+        wavesSpeed: 0.683,
+        wavesPull: 0.31,
+        wavesMix: 0.16,
+        wavesFrequencyScaling: 1.18,
+        wavesSpeedScaling: 1.1,
+        wavesDirectionIncrement: 80,
+        wavesShape: 2.393,
+      );
 
   /// Preset 5: Swamp → `water/water_swamp.json`, `<slug>:water_swamp`
   const WaterPresetConfig.swamp()
-      : this(
-          identifier: 'water_swamp',
-          fileName: 'water/water_swamp.json',
-          cdom: 7.5,
-          chlorophyll: 0.005,
-          suspendedSediment: 14.0,
-          biomeWaterColorContribution: 0.85,
-          causticsEnabled: true,
-          causticsFrameLength: 0.0315,
-          causticsScale: 0.13,
-          causticsPower: 1,
-          wavesEnabled: true,
-          wavesFrequency: 1.338,
-          wavesOctaves: 16,
-          wavesDepth: 0.125,
-          wavesSampleWidth: 0.115,
-          wavesSpeed: 2.383,
-          wavesPull: 0.35,
-          wavesMix: 0.31,
-          wavesFrequencyScaling: 1.22,
-          wavesSpeedScaling: 1.11,
-          wavesDirectionIncrement: 80,
-          wavesShape: 3.393,
-        );
+    : this(
+        identifier: 'water_swamp',
+        fileName: 'water/water_swamp.json',
+        cdom: 7.5,
+        chlorophyll: 0.005,
+        suspendedSediment: 14.0,
+        biomeWaterColorContribution: 0.85,
+        causticsEnabled: true,
+        causticsFrameLength: 0.0315,
+        causticsScale: 0.13,
+        causticsPower: 1,
+        wavesEnabled: true,
+        wavesFrequency: 1.338,
+        wavesOctaves: 16,
+        wavesDepth: 0.125,
+        wavesSampleWidth: 0.115,
+        wavesSpeed: 2.383,
+        wavesPull: 0.35,
+        wavesMix: 0.31,
+        wavesFrequencyScaling: 1.22,
+        wavesSpeedScaling: 1.11,
+        wavesDirectionIncrement: 80,
+        wavesShape: 3.393,
+      );
 
   /// Simple UI helper: converts `clarity` (`0.0` = murky .. `1.0` = crystal clear)
   /// directly into `cdom`, `chlorophyll`, and `suspendedSediment`.
@@ -1464,10 +1463,10 @@ class ColorGradingConfig {
     this.shadowsOffset = const [0.0, 0.0, 0.0],
     this.shadowsSaturation = const [1.1, 1.1, 1.1],
   }) : toneMappingOperator = (toneMappingOperator == 'filmic')
-            ? 'hable'
-            : (toneMappingOperator == 'neutral')
-                ? 'generic'
-                : toneMappingOperator;
+           ? 'hable'
+           : (toneMappingOperator == 'neutral')
+           ? 'generic'
+           : toneMappingOperator;
 
   /// Scalar constructor for convenience when uniform RGB channels are desired.
   factory ColorGradingConfig.scalar({
@@ -1982,20 +1981,22 @@ MigrationResult migrateFromLegacy(Map<String, dynamic> legacy) {
     }
   }
 
-  final packName = (legacy['packName'] as String?) ??
+  final packName =
+      (legacy['packName'] as String?) ??
       (legacy['name'] as String?) ??
       'Piglix Shader';
 
   // ── Atmosphere ──────────────────────────────────────────
   const defaultAtmo = AtmosphereConfig();
-  final noonHorizon = _tryColorFromDynamic(legacy['noonColor']) ??
-      defaultAtmo.noonHorizon;
-  final sunriseHorizon = _tryColorFromDynamic(legacy['morningColor']) ??
+  final noonHorizon =
+      _tryColorFromDynamic(legacy['noonColor']) ?? defaultAtmo.noonHorizon;
+  final sunriseHorizon =
+      _tryColorFromDynamic(legacy['morningColor']) ??
       defaultAtmo.sunriseHorizon;
-  final sunsetHorizon = _tryColorFromDynamic(legacy['eveningColor']) ??
-      defaultAtmo.sunsetHorizon;
-  final nightHorizon = _tryColorFromDynamic(legacy['nightColor']) ??
-      defaultAtmo.nightHorizon;
+  final sunsetHorizon =
+      _tryColorFromDynamic(legacy['eveningColor']) ?? defaultAtmo.sunsetHorizon;
+  final nightHorizon =
+      _tryColorFromDynamic(legacy['nightColor']) ?? defaultAtmo.nightHorizon;
 
   final fogDensity = (legacy['fogDensity'] as num?)?.toDouble() ?? 1.0;
   final morningFog = (legacy['morningFogDensity'] as num?)?.toDouble() ?? 1.0;
@@ -2016,7 +2017,10 @@ MigrationResult migrateFromLegacy(Map<String, dynamic> legacy) {
     rayleighNoon: (defaultAtmo.rayleighNoon * fogDensity).clamp(0.0, 11.0),
     rayleighSunset: (defaultAtmo.rayleighSunset * eveningFog).clamp(0.0, 11.0),
     rayleighNight: (defaultAtmo.rayleighNight * nightFog).clamp(0.0, 11.0),
-    rayleighSunrise: (defaultAtmo.rayleighSunrise * morningFog).clamp(0.0, 11.0),
+    rayleighSunrise: (defaultAtmo.rayleighSunrise * morningFog).clamp(
+      0.0,
+      11.0,
+    ),
     sunGlowNoon: (4.0 * sunRay).clamp(0.0, 60.0),
     sunGlowSunset: (4.0 * eveningRay).clamp(0.0, 60.0),
     sunGlowSunrise: (4.0 * morningRay).clamp(0.0, 60.0),
@@ -2026,37 +2030,41 @@ MigrationResult migrateFromLegacy(Map<String, dynamic> legacy) {
   // ── Lighting ────────────────────────────────────────────
   const defaultLighting = LightingConfig();
 
-  final torchColor = _tryColorFromDynamic(
-        legacy['torchLightColor'] ?? legacy['torchColor'],
-      ) ??
+  final torchColor =
+      _tryColorFromDynamic(legacy['torchLightColor'] ?? legacy['torchColor']) ??
       defaultLighting.torchColor;
-  final soulColor = _tryColorFromDynamic(legacy['soulLightColor']) ??
+  final soulColor =
+      _tryColorFromDynamic(legacy['soulLightColor']) ??
       defaultLighting.soulColor;
-  final ambientColor = _tryColorFromDynamic(legacy['caveAmbientColor']) ??
+  final ambientColor =
+      _tryColorFromDynamic(legacy['caveAmbientColor']) ??
       defaultLighting.ambientColor;
 
-  final sunColorNoon = _tryColorFromDynamic(
-        legacy['rayNoonColor'] ?? legacy['sunlightColor'],
-      ) ??
+  final sunColorNoon =
+      _tryColorFromDynamic(legacy['rayNoonColor'] ?? legacy['sunlightColor']) ??
       defaultLighting.sunColorNoon;
-  final sunColorSunset = _tryColorFromDynamic(legacy['rayEveningColor']) ??
+  final sunColorSunset =
+      _tryColorFromDynamic(legacy['rayEveningColor']) ??
       defaultLighting.sunColorSunset;
-  final sunColorSunrise = _tryColorFromDynamic(legacy['rayMorningColor']) ??
+  final sunColorSunrise =
+      _tryColorFromDynamic(legacy['rayMorningColor']) ??
       defaultLighting.sunColorSunrise;
-  final nightMoonColor = _tryColorFromDynamic(legacy['rayNightColor']) ??
+  final nightMoonColor =
+      _tryColorFromDynamic(legacy['rayNightColor']) ??
       defaultLighting.nightMoonColor;
 
   final sunBrightnessMultiplier =
       ((legacy['lightIntensity'] as num?)?.toDouble() ?? 1.0).clamp(0.1, 2.0);
-  final ambientBounce =
-      (legacy['ambientBounce'] as num?)?.toDouble() ?? 1.0;
+  final ambientBounce = (legacy['ambientBounce'] as num?)?.toDouble() ?? 1.0;
   final caveBright =
       (legacy['caveAmbientBrightness'] as num?)?.toDouble() ?? 1.0;
   final emissiveGlow = (legacy['emissiveGlow'] as num?)?.toDouble() ?? 1.0;
-  final orbitTilt = (legacy['sunOrbitTilt'] as num?)?.toDouble() ??
+  final orbitTilt =
+      (legacy['sunOrbitTilt'] as num?)?.toDouble() ??
       defaultLighting.orbitalOffsetDegrees;
   final lightning = (legacy['lightningIntensity'] as num?)?.toDouble() ?? 0.0;
-  final flashColor = _tryColorFromDynamic(legacy['thunderColor']) ??
+  final flashColor =
+      _tryColorFromDynamic(legacy['thunderColor']) ??
       defaultLighting.flashColor;
 
   String shadowStyle = defaultLighting.shadowStyle;
@@ -2081,8 +2089,7 @@ MigrationResult migrateFromLegacy(Map<String, dynamic> legacy) {
     ambientColor: ambientColor,
     ambientIlluminance: (0.02 * caveBright).clamp(0.0, 5.0),
     skyIntensity: (0.7 * ambientBounce).clamp(0.1, 1.0),
-    emissiveDesaturation:
-        (0.3 - (emissiveGlow - 1.0) * 0.2).clamp(0.0, 1.0),
+    emissiveDesaturation: (0.3 - (emissiveGlow - 1.0) * 0.2).clamp(0.0, 1.0),
     orbitalOffsetDegrees: orbitTilt.clamp(0.0, 359.98),
     flashIlluminance: (lightning * 14.0).clamp(0.0, 20000.0),
     flashColor: flashColor,
@@ -2100,9 +2107,11 @@ MigrationResult migrateFromLegacy(Map<String, dynamic> legacy) {
 
   // ── Fog ─────────────────────────────────────────────────
   const defaultFog = FogConfig();
-  final weatherColor = _tryColorFromDynamic(legacy['rainFogColor']) ??
+  final weatherColor =
+      _tryColorFromDynamic(legacy['rainFogColor']) ??
       defaultFog.weatherFogColor;
-  final waterFogColor = _tryColorFromDynamic(legacy['underwaterFogColor']) ??
+  final waterFogColor =
+      _tryColorFromDynamic(legacy['underwaterFogColor']) ??
       defaultFog.waterFogColor;
   final uwVis = (legacy['underwaterVisibility'] as num?)?.toDouble() ?? 1.0;
   final volProfile = (legacy['volumetricFogProfile'] as String?) ?? 'Cinematic';
@@ -2127,8 +2136,8 @@ MigrationResult migrateFromLegacy(Map<String, dynamic> legacy) {
   final foam = (legacy['shorelineFoam'] as num?)?.toDouble() ?? 1.0;
   final swampTurb = (legacy['swampTurbidity'] as num?)?.toDouble() ?? 1.0;
   final causticsEnabled = (legacy['underwaterCaustics'] as bool?) ?? true;
-  final waterQuality =
-      (legacy['waterQuality'] as String? ?? 'High').toLowerCase();
+  final waterQuality = (legacy['waterQuality'] as String? ?? 'High')
+      .toLowerCase();
 
   final octaves = waterQuality == 'ultra'
       ? 28
@@ -2142,7 +2151,9 @@ MigrationResult migrateFromLegacy(Map<String, dynamic> legacy) {
 
   WaterPresetConfig scaleWater(WaterPresetConfig p, {bool isSwamp = false}) {
     return p
-        .withClarity(isSwamp ? (1.0 - swampTurb * 0.6).clamp(0.0, 1.0) : transparency)
+        .withClarity(
+          isSwamp ? (1.0 - swampTurb * 0.6).clamp(0.0, 1.0) : transparency,
+        )
         .copyWith(
           wavesEnabled: waterGlobal.wavesEnabled,
           causticsEnabled: waterGlobal.causticsEnabled,
@@ -2169,33 +2180,39 @@ MigrationResult migrateFromLegacy(Map<String, dynamic> legacy) {
       toneOp = 'hable';
     }
   }
-  final biomeToneRaw = (legacy['biomeTone'] as String? ?? 'dynamic').toLowerCase();
+  final biomeToneRaw = (legacy['biomeTone'] as String? ?? 'dynamic')
+      .toLowerCase();
   final activeMood = ColorGradingConfig.moodNames.contains(biomeToneRaw)
       ? biomeToneRaw
       : 'dynamic';
 
-  final sat = (legacy['globalSaturation'] ?? legacy['saturation'] as num?)
+  final sat =
+      (legacy['globalSaturation'] ?? legacy['saturation'] as num?)
           ?.toDouble() ??
       defaultCg.midtonesSaturationScalar;
   final con =
-      (legacy['contrast'] as num?)?.toDouble() ?? defaultCg.midtonesContrastScalar;
+      (legacy['contrast'] as num?)?.toDouble() ??
+      defaultCg.midtonesContrastScalar;
 
-  final colorGrading = ColorGradingConfig.forMood(
-    activeMood,
-    toneMappingOperator: toneOp,
-  ).withScalars(
-    midtonesSaturation: sat.clamp(0.0, 10.0),
-    midtonesContrast: con.clamp(0.0, 4.0),
-  );
+  final colorGrading =
+      ColorGradingConfig.forMood(
+        activeMood,
+        toneMappingOperator: toneOp,
+      ).withScalars(
+        midtonesSaturation: sat.clamp(0.0, 10.0),
+        midtonesContrast: con.clamp(0.0, 4.0),
+      );
 
   // ── Surface PBR ─────────────────────────────────────────
   final enablePbr = (legacy['enablePBR'] as bool?) ?? true;
   final worldRefl =
-      (legacy['worldReflectionsEnabled'] ?? legacy['worldReflections'] as bool?) ??
-          true;
+      (legacy['worldReflectionsEnabled'] ??
+          legacy['worldReflections'] as bool?) ??
+      true;
   final metalFloat =
-      ((legacy['globalMetalness'] ?? legacy['metalness']) as num?)?.toDouble() ??
-          0.0;
+      ((legacy['globalMetalness'] ?? legacy['metalness']) as num?)
+          ?.toDouble() ??
+      0.0;
   final surface = SurfaceConfig(
     metalness: (metalFloat * 255).round().clamp(0, 255),
     roughness: (!enablePbr || !worldRefl) ? 255 : 235,
@@ -2208,28 +2225,37 @@ MigrationResult migrateFromLegacy(Map<String, dynamic> legacy) {
   final legacySwampColor = _tryColorFromDynamic(legacy['swampWaterColor']);
   final groupOverrides = <BiomeGroup, BiomeAppearanceOverride>{};
   if (legacyWaterColor != null) {
-    groupOverrides[BiomeGroup.ocean] =
-        BiomeAppearanceOverride(waterSurfaceColor: legacyWaterColor);
+    groupOverrides[BiomeGroup.ocean] = BiomeAppearanceOverride(
+      waterSurfaceColor: legacyWaterColor,
+    );
   }
   if (legacySwampColor != null) {
-    groupOverrides[BiomeGroup.swamp] =
-        BiomeAppearanceOverride(waterSurfaceColor: legacySwampColor);
+    groupOverrides[BiomeGroup.swamp] = BiomeAppearanceOverride(
+      waterSurfaceColor: legacySwampColor,
+    );
   }
   final biomeMapOverrides = <String, BiomeAppearanceOverride>{};
   if (legacyDeepColor != null) {
-    for (final b in ['deep_ocean', 'deep_warm_ocean', 'deep_lukewarm_ocean', 'deep_cold_ocean', 'deep_frozen_ocean']) {
-      biomeMapOverrides[b] =
-          BiomeAppearanceOverride(waterSurfaceColor: legacyDeepColor);
+    for (final b in [
+      'deep_ocean',
+      'deep_warm_ocean',
+      'deep_lukewarm_ocean',
+      'deep_cold_ocean',
+      'deep_frozen_ocean',
+    ]) {
+      biomeMapOverrides[b] = BiomeAppearanceOverride(
+        waterSurfaceColor: legacyDeepColor,
+      );
     }
   }
 
   final activeTier = waterQuality == 'ultra'
       ? PerformanceTier.ultra
       : (waterQuality == 'medium'
-          ? PerformanceTier.medium
-          : (waterQuality == 'low'
-              ? PerformanceTier.low
-              : PerformanceTier.high));
+            ? PerformanceTier.medium
+            : (waterQuality == 'low'
+                  ? PerformanceTier.low
+                  : PerformanceTier.high));
 
   final config = VVShaderConfig(
     packName: packName,

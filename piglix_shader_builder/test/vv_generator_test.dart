@@ -116,8 +116,7 @@ void main() {
       );
       final explicitJson = generateAtmospherics(explicitCfg);
       expect(
-        explicitJson['minecraft:atmosphere_settings']['sky_zenith_color']
-            ['0.0'],
+        explicitJson['minecraft:atmosphere_settings']['sky_zenith_color']['0.0'],
         equals([0x11, 0x22, 0x33]),
       );
 
@@ -128,8 +127,7 @@ void main() {
         'golden_pack:end_atmosphere',
       );
       expect(
-        endAtmo['minecraft:atmosphere_settings']['rayleigh_strength']
-            ['0.0'],
+        endAtmo['minecraft:atmosphere_settings']['rayleigh_strength']['0.0'],
         lessThanOrEqualTo(11.0),
       );
     });
@@ -158,9 +156,9 @@ void main() {
             l['directional_lights']['orbital'] as Map<String, dynamic>;
         expect(orbital['orbital_offset_degrees'], closeTo(42.5, 1e-4));
 
-      final sun = orbital['sun'] as Map<String, dynamic>;
-      expect(sun['illuminance']['0.0'], closeTo(181.0 * 1.5, 1e-2));
-      expect(sun['color'], isA<Map<String, dynamic>>());
+        final sun = orbital['sun'] as Map<String, dynamic>;
+        expect(sun['illuminance']['0.0'], closeTo(181.0 * 1.5, 1e-2));
+        expect(sun['color'], isA<Map<String, dynamic>>());
 
         final moon = orbital['moon'] as Map<String, dynamic>;
         expect(moon['illuminance'], closeTo(1.25, 1e-4));
@@ -441,17 +439,21 @@ void main() {
       },
     );
 
-    test('generateClientBiome & kVanillaBiomes cover all vanilla biomes, dimension separation, 3-layer cascade, max-1 precipitation', () {
-      expect(kVanillaBiomes.length, 89);
-      expect(kVanillaBiomes.map((b) => b.id).toSet().length, 89);
-      expect(
-        kVanillaBiomes.where((b) => b.dimension == BiomeDimension.nether).length,
-        5,
-      );
-      expect(
-        kVanillaBiomes.where((b) => b.dimension == BiomeDimension.end).length,
-        1,
-      );
+    test(
+      'generateClientBiome & kVanillaBiomes cover all vanilla biomes, dimension separation, 3-layer cascade, max-1 precipitation',
+      () {
+        expect(kVanillaBiomes.length, 89);
+        expect(kVanillaBiomes.map((b) => b.id).toSet().length, 89);
+        expect(
+          kVanillaBiomes
+              .where((b) => b.dimension == BiomeDimension.nether)
+              .length,
+          5,
+        );
+        expect(
+          kVanillaBiomes.where((b) => b.dimension == BiomeDimension.end).length,
+          1,
+        );
 
         final cfg = VVShaderConfig(
           packName: 'Cascade Pack',
@@ -1309,114 +1311,128 @@ void main() {
         moduleUuid: _kTestModuleUuid,
       );
 
-      final checks = <({
-        String control,
-        String file,
-        String path,
-        VVShaderConfig Function(VVShaderConfig c) mutate,
-      })>[
-        // Sky & Time
-        (
-          control: 'Sky Horizon Color (Noon)',
-          file: 'atmospherics/atmospherics.json',
-          path: 'minecraft:atmosphere_settings.sky_horizon_color.0.0',
-          mutate: (c) => c.copyWith(
-            atmosphere: c.atmosphere.copyWith(noonHorizon: const Color(0xFFFF99CC)),
-          ),
-        ),
-        (
-          control: 'Sun Glow (Noon)',
-          file: 'atmospherics/atmospherics.json',
-          path: 'minecraft:atmosphere_settings.sun_mie_strength.0.0',
-          mutate: (c) => c.copyWith(
-            atmosphere: c.atmosphere.copyWith(sunGlowNoon: 12.0),
-          ),
-        ),
-        (
-          control: 'Moon Glow',
-          file: 'atmospherics/atmospherics.json',
-          path: 'minecraft:atmosphere_settings.moon_mie_strength.0.5',
-          mutate: (c) => c.copyWith(
-            atmosphere: c.atmosphere.copyWith(moonGlow: 3.5),
-          ),
-        ),
-        (
-          control: 'Horizon Haze',
-          file: 'atmospherics/atmospherics.json',
-          path: 'minecraft:atmosphere_settings.horizon_blend_stops.start.0.0',
-          mutate: (c) => c.copyWith(
-            atmosphere: c.atmosphere.withSimpleHorizonHaze(1.5),
-          ),
-        ),
-        (
-          control: 'Sky Scattering (Noon Rayleigh)',
-          file: 'atmospherics/atmospherics.json',
-          path: 'minecraft:atmosphere_settings.rayleigh_strength.0.0',
-          mutate: (c) => c.copyWith(
-            atmosphere: c.atmosphere.copyWith(rayleighNoon: 5.5),
-          ),
-        ),
-        // Light & Shadows
-        (
-          control: 'Sunlight Brightness',
-          file: 'lighting/global.json',
-          path: 'minecraft:lighting_settings.directional_lights.orbital.sun.illuminance.0.0',
-          mutate: (c) => c.copyWith(
-            lighting: c.lighting.copyWith(sunBrightnessMultiplier: 1.6),
-          ),
-        ),
-        (
-          control: 'Sunlight Phase Color (Noon)',
-          file: 'lighting/global.json',
-          path: 'minecraft:lighting_settings.directional_lights.orbital.sun.color.0.0',
-          mutate: (c) => c.copyWith(
-            lighting: c.lighting.copyWith(sunColorNoon: const Color(0xFFFFEEAA)),
-          ),
-        ),
-        (
-          control: 'Shadow Darkness (sky.intensity)',
-          file: 'lighting/global.json',
-          path: 'minecraft:lighting_settings.sky.intensity',
-          mutate: (c) => c.copyWith(
-            lighting: c.lighting.copyWith(skyIntensity: 0.45),
-          ),
-        ),
-        (
-          control: 'Cave Ambient Light',
-          file: 'lighting/global.json',
-          path: 'minecraft:lighting_settings.ambient.illuminance',
-          mutate: (c) => c.copyWith(
-            lighting: c.lighting.copyWith(ambientIlluminance: 0.25),
-          ),
-        ),
-        (
-          control: 'Cave Ambient Tint',
-          file: 'lighting/global.json',
-          path: 'minecraft:lighting_settings.ambient.color',
-          mutate: (c) => c.copyWith(
-            lighting: c.lighting.copyWith(ambientColor: const Color(0xFF334466)),
-          ),
-        ),
-        (
-          control: 'Orbital Tilt Angle',
-          file: 'lighting/global.json',
-          path: 'minecraft:lighting_settings.directional_lights.orbital.orbital_offset_degrees',
-          mutate: (c) => c.copyWith(
-            lighting: c.lighting.copyWith(orbitalOffsetDegrees: 45.0),
-          ),
-        ),
-        (
-          control: 'Block Light Color (Torches)',
-          file: 'local_lighting/local_lighting.json',
-          path: 'minecraft:local_light_settings.minecraft:torch.light_color',
-          mutate: (c) => c.copyWith(
-            lighting: c.lighting.copyWith(
-              torches: c.lighting.torches.copyWith(color: const Color(0xFF12AB34)),
+      final checks =
+          <
+            ({
+              String control,
+              String file,
+              String path,
+              VVShaderConfig Function(VVShaderConfig c) mutate,
+            })
+          >[
+            // Sky & Time
+            (
+              control: 'Sky Horizon Color (Noon)',
+              file: 'atmospherics/atmospherics.json',
+              path: 'minecraft:atmosphere_settings.sky_horizon_color.0.0',
+              mutate: (c) => c.copyWith(
+                atmosphere: c.atmosphere.copyWith(
+                  noonHorizon: const Color(0xFFFF99CC),
+                ),
+              ),
             ),
-          ),
-        ),
-        (
-          control: 'Block Light Type (Torches)',
+            (
+              control: 'Sun Glow (Noon)',
+              file: 'atmospherics/atmospherics.json',
+              path: 'minecraft:atmosphere_settings.sun_mie_strength.0.0',
+              mutate: (c) => c.copyWith(
+                atmosphere: c.atmosphere.copyWith(sunGlowNoon: 12.0),
+              ),
+            ),
+            (
+              control: 'Moon Glow',
+              file: 'atmospherics/atmospherics.json',
+              path: 'minecraft:atmosphere_settings.moon_mie_strength.0.5',
+              mutate: (c) =>
+                  c.copyWith(atmosphere: c.atmosphere.copyWith(moonGlow: 3.5)),
+            ),
+            (
+              control: 'Horizon Haze',
+              file: 'atmospherics/atmospherics.json',
+              path:
+                  'minecraft:atmosphere_settings.horizon_blend_stops.start.0.0',
+              mutate: (c) => c.copyWith(
+                atmosphere: c.atmosphere.withSimpleHorizonHaze(1.5),
+              ),
+            ),
+            (
+              control: 'Sky Scattering (Noon Rayleigh)',
+              file: 'atmospherics/atmospherics.json',
+              path: 'minecraft:atmosphere_settings.rayleigh_strength.0.0',
+              mutate: (c) => c.copyWith(
+                atmosphere: c.atmosphere.copyWith(rayleighNoon: 5.5),
+              ),
+            ),
+            // Light & Shadows
+            (
+              control: 'Sunlight Brightness',
+              file: 'lighting/global.json',
+              path:
+                  'minecraft:lighting_settings.directional_lights.orbital.sun.illuminance.0.0',
+              mutate: (c) => c.copyWith(
+                lighting: c.lighting.copyWith(sunBrightnessMultiplier: 1.6),
+              ),
+            ),
+            (
+              control: 'Sunlight Phase Color (Noon)',
+              file: 'lighting/global.json',
+              path:
+                  'minecraft:lighting_settings.directional_lights.orbital.sun.color.0.0',
+              mutate: (c) => c.copyWith(
+                lighting: c.lighting.copyWith(
+                  sunColorNoon: const Color(0xFFFFEEAA),
+                ),
+              ),
+            ),
+            (
+              control: 'Shadow Darkness (sky.intensity)',
+              file: 'lighting/global.json',
+              path: 'minecraft:lighting_settings.sky.intensity',
+              mutate: (c) =>
+                  c.copyWith(lighting: c.lighting.copyWith(skyIntensity: 0.45)),
+            ),
+            (
+              control: 'Cave Ambient Light',
+              file: 'lighting/global.json',
+              path: 'minecraft:lighting_settings.ambient.illuminance',
+              mutate: (c) => c.copyWith(
+                lighting: c.lighting.copyWith(ambientIlluminance: 0.25),
+              ),
+            ),
+            (
+              control: 'Cave Ambient Tint',
+              file: 'lighting/global.json',
+              path: 'minecraft:lighting_settings.ambient.color',
+              mutate: (c) => c.copyWith(
+                lighting: c.lighting.copyWith(
+                  ambientColor: const Color(0xFF334466),
+                ),
+              ),
+            ),
+            (
+              control: 'Orbital Tilt Angle',
+              file: 'lighting/global.json',
+              path:
+                  'minecraft:lighting_settings.directional_lights.orbital.orbital_offset_degrees',
+              mutate: (c) => c.copyWith(
+                lighting: c.lighting.copyWith(orbitalOffsetDegrees: 45.0),
+              ),
+            ),
+            (
+              control: 'Block Light Color (Torches)',
+              file: 'local_lighting/local_lighting.json',
+              path:
+                  'minecraft:local_light_settings.minecraft:torch.light_color',
+              mutate: (c) => c.copyWith(
+                lighting: c.lighting.copyWith(
+                  torches: c.lighting.torches.copyWith(
+                    color: const Color(0xFF12AB34),
+                  ),
+                ),
+              ),
+            ),
+            (
+              control: 'Block Light Type (Torches)',
               file: 'local_lighting/local_lighting.json',
               path: 'minecraft:local_light_settings.minecraft:torch.light_type',
               mutate: (c) => c.copyWith(

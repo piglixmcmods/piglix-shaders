@@ -5,7 +5,6 @@
 import 'package:flutter/material.dart';
 import 'minecraft_icons.dart';
 import 'theme_controller.dart';
-import 'hero_sunset_bytes.dart';
 import 'legal_screens.dart';
 import 'vv_guide_modal.dart';
 
@@ -13,13 +12,7 @@ import 'vv_guide_modal.dart';
 //  NAVIGATION TABS ENUM
 // ─────────────────────────────────────────────────────────────────────────────
 
-enum VvNavTab {
-  home,
-  builder,
-  gallery,
-  presets,
-  settings,
-}
+enum VvNavTab { home, builder, gallery, presets, settings }
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  ULTRA-FAST & SMOOTH ROUTE TRANSITION (150ms cross-fade)
@@ -29,22 +22,19 @@ class FastNavRoute<T> extends PageRouteBuilder<T> {
   final Widget child;
 
   FastNavRoute({required this.child, super.settings})
-      : super(
-          pageBuilder: (context, animation, secondaryAnimation) => child,
-          transitionDuration: const Duration(milliseconds: 150),
-          reverseTransitionDuration: const Duration(milliseconds: 130),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            final curved = CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOutCubic,
-              reverseCurve: Curves.easeInCubic,
-            );
-            return FadeTransition(
-              opacity: curved,
-              child: child,
-            );
-          },
-        );
+    : super(
+        pageBuilder: (context, animation, secondaryAnimation) => child,
+        transitionDuration: const Duration(milliseconds: 150),
+        reverseTransitionDuration: const Duration(milliseconds: 130),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return FadeTransition(opacity: curved, child: child);
+        },
+      );
 }
 
 Future<T?> fastPush<T>(BuildContext context, Widget page) {
@@ -52,7 +42,10 @@ Future<T?> fastPush<T>(BuildContext context, Widget page) {
 }
 
 Future<T?> fastPushReplacement<T, TO>(BuildContext context, Widget page) {
-  return Navigator.pushReplacement<T, TO>(context, FastNavRoute<T>(child: page));
+  return Navigator.pushReplacement<T, TO>(
+    context,
+    FastNavRoute<T>(child: page),
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -121,7 +114,12 @@ class PixelatedCardPainter extends CustomPainter {
     final h = size.height;
     if (hasShadow) {
       canvas.drawPath(
-        PixelatedClipper.createPixelPath(w, h, 0, step).shift(const Offset(0, 3)),
+        PixelatedClipper.createPixelPath(
+          w,
+          h,
+          0,
+          step,
+        ).shift(const Offset(0, 3)),
         Paint()..color = Colors.black.withValues(alpha: 0.45),
       );
     }
@@ -228,7 +226,8 @@ class VvGlobalBottomNav extends StatelessWidget {
             label: 'HOME',
             s: s,
             palette: palette,
-            onTap: onOpenHome ??
+            onTap:
+                onOpenHome ??
                 () {
                   if (currentTab != VvNavTab.home) {
                     Navigator.popUntil(context, (route) => route.isFirst);
@@ -322,10 +321,7 @@ class VvGlobalBottomNav extends StatelessWidget {
           child: ClipPath(
             clipper: PixelatedClipper(s),
             child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 6,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -519,7 +515,10 @@ class VvGlobalDrawer extends StatelessWidget {
                   title: 'Trademark & Notice',
                   onTap: () {
                     Navigator.pop(context);
-                    fastPush(context, const LegalPage(type: LegalType.trademark));
+                    fastPush(
+                      context,
+                      const LegalPage(type: LegalType.trademark),
+                    );
                   },
                 ),
                 _drawerTile(
@@ -529,7 +528,10 @@ class VvGlobalDrawer extends StatelessWidget {
                   title: 'Open Source Licenses',
                   onTap: () {
                     Navigator.pop(context);
-                    fastPush(context, const LegalPage(type: LegalType.licenses));
+                    fastPush(
+                      context,
+                      const LegalPage(type: LegalType.licenses),
+                    );
                   },
                 ),
               ],
@@ -614,15 +616,12 @@ class VvGlobalDrawer extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           // 1. Hero Sunset Landscape image
-          Image.memory(
-            kHeroSunsetBytes,
+          Image.asset(
+            'assets/hero_sunset.webp',
             fit: BoxFit.cover,
-            errorBuilder: (ctx, err, stack) => Image.asset(
-              'assets/hero_sunset.webp',
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) =>
-                  Container(color: palette.surface),
-            ),
+            cacheWidth: 720,
+            errorBuilder: (context, error, stackTrace) =>
+                Container(color: palette.surface),
           ),
 
           // 2. Dark Gradient overlay fading into drawer background
@@ -659,7 +658,9 @@ class VvGlobalDrawer extends StatelessWidget {
                         width: 32,
                         height: 32,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0E1722).withValues(alpha: 0.85),
+                          color: const Color(
+                            0xFF0E1722,
+                          ).withValues(alpha: 0.85),
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white24, width: 1),
                         ),

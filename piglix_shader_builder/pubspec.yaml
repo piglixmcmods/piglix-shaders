@@ -31,7 +31,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_colorpicker: ^1.1.0
-  archive: ^4.3.0
+  archive: ^4.7.1
   path_provider: ^2.1.6
   file_saver: ^0.7.0
   universal_html: ^2.3.0

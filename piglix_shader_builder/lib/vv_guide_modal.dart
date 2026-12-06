@@ -144,6 +144,7 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
   static const Color _kHeaderBg = Color(0xFF0C131D);
 
   late final PageController _pageController;
+  late final List<GlobalKey> _tabKeys;
   late int _currentStep;
 
   @override
@@ -151,6 +152,10 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
     super.initState();
     _currentStep = widget.initialStep.clamp(0, _kGuideSteps.length - 1);
     _pageController = PageController(initialPage: _currentStep);
+    _tabKeys = List.generate(_kGuideSteps.length, (_) => GlobalKey());
+    if (_currentStep > 0) {
+      _scrollActiveTabToCenter(_currentStep, jump: true);
+    }
   }
 
   @override
@@ -159,9 +164,24 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
     super.dispose();
   }
 
+  void _scrollActiveTabToCenter(int index, {bool jump = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || index < 0 || index >= _tabKeys.length) return;
+      final tabCtx = _tabKeys[index].currentContext;
+      if (tabCtx == null || !tabCtx.mounted) return;
+      Scrollable.ensureVisible(
+        tabCtx,
+        alignment: 0.5,
+        duration: jump ? Duration.zero : const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
   void _goToStep(int index) {
     if (index < 0 || index >= _kGuideSteps.length) return;
     setState(() => _currentStep = index);
+    _scrollActiveTabToCenter(index);
     _pageController.animateToPage(
       index,
       duration: const Duration(milliseconds: 260),
@@ -201,7 +221,11 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
                   child: PageView.builder(
                     controller: _pageController,
                     physics: const BouncingScrollPhysics(),
-                    onPageChanged: (i) => setState(() => _currentStep = i),
+                    onPageChanged: (i) {
+                      if (_currentStep == i) return;
+                      setState(() => _currentStep = i);
+                      _scrollActiveTabToCenter(i);
+                    },
                     itemCount: _kGuideSteps.length,
                     itemBuilder: (ctx, index) =>
                         _buildStepPage(_kGuideSteps[index]),
@@ -307,7 +331,6 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
   Widget _buildHorizontalStepTabs(bool isCompact) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: const BoxDecoration(
         color: _kHeaderBg,
         border: Border(bottom: BorderSide(color: kVVBorder, width: 1.2)),
@@ -315,11 +338,13 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           children: [
             for (int i = 0; i < _kGuideSteps.length; i++) ...[
               if (i > 0) const SizedBox(width: 6),
               GestureDetector(
+                key: _tabKeys[i],
                 onTap: () => _goToStep(i),
                 behavior: HitTestBehavior.opaque,
                 child: VVPixelBox(

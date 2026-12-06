@@ -6,6 +6,7 @@
 // 9. VVExportTab       (Tab 8 — Pack identity, validation report, in-game guide, .mcpack export)
 
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'performance_tiers.dart';
 import 'vv_biomes.dart';
@@ -143,11 +144,13 @@ BiomeAppearanceOverride _clearBiomeField(
 
 class VVBiomesTab extends StatefulWidget {
   final VVShaderConfig config;
-  final ValueChanged<VVShaderConfig> onConfigChanged;
+  final ValueListenable<VVShaderConfig>? configListenable;
+  final VVConfigChanged onConfigChanged;
 
   const VVBiomesTab({
     super.key,
     required this.config,
+    this.configListenable,
     required this.onConfigChanged,
   });
 
@@ -180,8 +183,11 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
   VanillaBiomeEntry get _selectedBiome =>
       kVanillaBiomeById[_selectedBiomeId] ?? kVanillaBiomes.first;
 
-  BiomeAppearanceOverride get _activeOverride {
-    final bo = widget.config.biomeOverrides;
+  VVShaderConfig get _latestConfig =>
+      widget.configListenable?.value ?? widget.config;
+
+  BiomeAppearanceOverride _activeOverrideFor(VVShaderConfig cfg) {
+    final bo = cfg.biomeOverrides;
     switch (_layer) {
       case 0:
         return bo.global;
@@ -195,13 +201,16 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
     }
   }
 
+  BiomeAppearanceOverride get _activeOverride =>
+      _activeOverrideFor(widget.config);
+
   /// Resolves the inherited baseline behind the currently active layer so
   /// unset controls still display realistic values.
-  BiomeAppearanceOverride _inheritedBaseline() {
-    final bo = widget.config.biomeOverrides;
-    final defaultOverworldCg = widget.config.activeMood == 'dynamic'
+  BiomeAppearanceOverride _inheritedBaselineFor(VVShaderConfig cfg) {
+    final bo = cfg.biomeOverrides;
+    final defaultOverworldCg = cfg.activeMood == 'dynamic'
         ? 'color_grading'
-        : 'mood_${widget.config.activeMood}';
+        : 'mood_${cfg.activeMood}';
 
     VanillaBiomeEntry refBiome;
     BiomeAppearanceOverride inherited = const BiomeAppearanceOverride();
@@ -256,8 +265,15 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
     );
   }
 
-  void _applyLayerOverride(BiomeAppearanceOverride next) {
-    final bo = widget.config.biomeOverrides;
+  BiomeAppearanceOverride _inheritedBaseline() =>
+      _inheritedBaselineFor(widget.config);
+
+  void _applyLayerOverride(
+    BiomeAppearanceOverride next, {
+    bool recordUndo = true,
+  }) {
+    final latest = _latestConfig;
+    final bo = latest.biomeOverrides;
     BiomeOverridesConfig updated;
     switch (_layer) {
       case 0:
@@ -287,7 +303,10 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
         updated = bo.copyWith(biomeOverrides: nextBiomes);
         break;
     }
-    widget.onConfigChanged(widget.config.copyWith(biomeOverrides: updated));
+    widget.onConfigChanged(
+      latest.copyWith(biomeOverrides: updated),
+      recordUndo: recordUndo,
+    );
   }
 
   void _resetActiveLayer() {
@@ -728,8 +747,6 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
 
     final effectiveWaterPreset =
         ov.waterPreset ?? base.waterPreset ?? 'water_tropical';
-    final effectiveSky =
-        ov.skyColor ?? base.skyColor ?? const Color(0xFF4461D4);
     final effectiveWaterColor =
         ov.waterSurfaceColor ??
         base.waterSurfaceColor ??
@@ -793,18 +810,49 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        VVBiomesPreviewBanner(
-          biomeLabel: biomeLabel,
-          focus: previewFocus,
-          skyColor: effectiveSky,
-          grassColor: effectiveGrass,
-          foliageColor: effectiveFoliage,
-          waterColor: effectiveWaterColor,
-          waterOpacity: effectiveWaterOpacity,
-          precipitationType: effectivePrecip,
-          precipitationDensity: effectivePrecipDensity,
-          flashIlluminance: widget.config.lighting.flashIlluminance,
-          flashColor: widget.config.lighting.flashColor,
+        VVScopedConfigBuilder(
+          fallback: widget.config,
+          listenable: widget.configListenable,
+          builder: (_, liveCfg) {
+            final liveOv = _activeOverrideFor(liveCfg);
+            final liveBase = _inheritedBaselineFor(liveCfg);
+            return VVBiomesPreviewBanner(
+              biomeLabel: biomeLabel,
+              focus: previewFocus,
+              skyColor:
+                  liveOv.skyColor ??
+                  liveBase.skyColor ??
+                  const Color(0xFF4461D4),
+              grassColor:
+                  liveOv.grassColor ??
+                  liveBase.grassColor ??
+                  const Color(0xFF79C05A),
+              foliageColor:
+                  liveOv.foliageColor ??
+                  liveBase.foliageColor ??
+                  const Color(0xFF59AE30),
+              waterColor:
+                  liveOv.waterSurfaceColor ??
+                  liveBase.waterSurfaceColor ??
+                  const Color(0xFF44AFF5),
+              waterOpacity:
+                  (liveOv.waterSurfaceOpacity ??
+                          liveBase.waterSurfaceOpacity ??
+                          1.0)
+                      .clamp(0.0, 1.0),
+              precipitationType:
+                  liveOv.precipitationType ??
+                  liveBase.precipitationType ??
+                  'none',
+              precipitationDensity:
+                  (liveOv.precipitationDensity ??
+                          liveBase.precipitationDensity ??
+                          0.35)
+                      .clamp(0.0, 1.0),
+              flashIlluminance: liveCfg.lighting.flashIlluminance,
+              flashColor: liveCfg.lighting.flashColor,
+            );
+          },
         ),
         const SizedBox(height: 12),
 
@@ -912,6 +960,11 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
                 accent: _accent,
                 onChanged: (v) => _applyLayerOverride(
                   ov.copyWith(waterSurfaceOpacity: v.clamp(0.0, 1.0)),
+                  recordUndo: false,
+                ),
+                onChangeEnd: (v) => _applyLayerOverride(
+                  ov.copyWith(waterSurfaceOpacity: v.clamp(0.0, 1.0)),
+                  recordUndo: true,
                 ),
               ),
             ),
@@ -990,6 +1043,11 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
                 accent: _accent,
                 onChanged: (v) => _applyLayerOverride(
                   ov.copyWith(precipitationDensity: v.clamp(0.0, 1.0)),
+                  recordUndo: false,
+                ),
+                onChangeEnd: (v) => _applyLayerOverride(
+                  ov.copyWith(precipitationDensity: v.clamp(0.0, 1.0)),
+                  recordUndo: true,
                 ),
               ),
             ),
@@ -1377,18 +1435,25 @@ class _CopyFromBiomeDialogState extends State<_CopyFromBiomeDialog> {
 
 class VVSurfaceTab extends StatelessWidget {
   final VVShaderConfig config;
-  final ValueChanged<VVShaderConfig> onConfigChanged;
+  final ValueListenable<VVShaderConfig>? configListenable;
+  final VVConfigChanged onConfigChanged;
 
   const VVSurfaceTab({
     super.key,
     required this.config,
+    this.configListenable,
     required this.onConfigChanged,
   });
 
   static Color get _accent => kVVPrimary;
 
-  void _updateSurface(SurfaceConfig next) {
-    onConfigChanged(config.copyWith(surface: next));
+  VVShaderConfig get _latestConfig => configListenable?.value ?? config;
+
+  void _updateSurface(SurfaceConfig next, {required bool recordUndo}) {
+    onConfigChanged(
+      _latestConfig.copyWith(surface: next),
+      recordUndo: recordUndo,
+    );
   }
 
   @override
@@ -1399,7 +1464,12 @@ class VVSurfaceTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        VVSurfacePreviewBanner(surface: s),
+        VVScopedConfigBuilder(
+          fallback: config,
+          listenable: configListenable,
+          builder: (_, liveCfg) =>
+              VVSurfacePreviewBanner(surface: liveCfg.surface),
+        ),
         const SizedBox(height: 12),
 
         // Simple: Global Surface Shininess
@@ -1418,13 +1488,27 @@ class VVSurfaceTab extends StatelessWidget {
               decimals: 2,
               accent: _accent,
               onChanged: (v) {
+                final cur = _latestConfig.surface;
                 _updateSurface(
                   SurfaceConfig.fromShininess(
                     v.clamp(0.0, 1.0),
-                    metalness: s.metalness,
-                    emissive: s.emissive,
-                    subsurface: s.subsurface,
+                    metalness: cur.metalness,
+                    emissive: cur.emissive,
+                    subsurface: cur.subsurface,
                   ),
+                  recordUndo: false,
+                );
+              },
+              onChangeEnd: (v) {
+                final cur = _latestConfig.surface;
+                _updateSurface(
+                  SurfaceConfig.fromShininess(
+                    v.clamp(0.0, 1.0),
+                    metalness: cur.metalness,
+                    emissive: cur.emissive,
+                    subsurface: cur.subsurface,
+                  ),
+                  recordUndo: true,
                 );
               },
             ),
@@ -1441,14 +1525,21 @@ class VVSurfaceTab extends StatelessWidget {
                   Icon(Icons.layers_rounded, size: 16, color: _accent),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      'Roughness: ${s.roughness} / 255  ·  MERS [${s.metalness}, ${s.emissive}, ${s.roughness}, ${s.subsurface}]',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontFamily: 'monospace',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: VVScopedConfigBuilder(
+                      fallback: config,
+                      listenable: configListenable,
+                      builder: (_, liveCfg) {
+                        final ls = liveCfg.surface;
+                        return Text(
+                          'Roughness: ${ls.roughness} / 255  ·  MERS [${ls.metalness}, ${ls.emissive}, ${ls.roughness}, ${ls.subsurface}]',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontFamily: 'monospace',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -1477,7 +1568,16 @@ class VVSurfaceTab extends StatelessWidget {
               decimals: 0,
               accent: _accent,
               onChanged: (v) => _updateSurface(
-                s.copyWith(metalness: v.round().clamp(0, 255)),
+                _latestConfig.surface.copyWith(
+                  metalness: v.round().clamp(0, 255),
+                ),
+                recordUndo: false,
+              ),
+              onChangeEnd: (v) => _updateSurface(
+                _latestConfig.surface.copyWith(
+                  metalness: v.round().clamp(0, 255),
+                ),
+                recordUndo: true,
               ),
             ),
             VVLabeledSlider(
@@ -1490,8 +1590,18 @@ class VVSurfaceTab extends StatelessWidget {
               divisions: 255,
               decimals: 0,
               accent: _accent,
-              onChanged: (v) =>
-                  _updateSurface(s.copyWith(emissive: v.round().clamp(0, 255))),
+              onChanged: (v) => _updateSurface(
+                _latestConfig.surface.copyWith(
+                  emissive: v.round().clamp(0, 255),
+                ),
+                recordUndo: false,
+              ),
+              onChangeEnd: (v) => _updateSurface(
+                _latestConfig.surface.copyWith(
+                  emissive: v.round().clamp(0, 255),
+                ),
+                recordUndo: true,
+              ),
             ),
             VVLabeledSlider(
               label: 'Fallback Roughness',
@@ -1504,7 +1614,16 @@ class VVSurfaceTab extends StatelessWidget {
               decimals: 0,
               accent: _accent,
               onChanged: (v) => _updateSurface(
-                s.copyWith(roughness: v.round().clamp(0, 255)),
+                _latestConfig.surface.copyWith(
+                  roughness: v.round().clamp(0, 255),
+                ),
+                recordUndo: false,
+              ),
+              onChangeEnd: (v) => _updateSurface(
+                _latestConfig.surface.copyWith(
+                  roughness: v.round().clamp(0, 255),
+                ),
+                recordUndo: true,
               ),
             ),
             VVLabeledSlider(
@@ -1518,7 +1637,16 @@ class VVSurfaceTab extends StatelessWidget {
               decimals: 0,
               accent: _accent,
               onChanged: (v) => _updateSurface(
-                s.copyWith(subsurface: v.round().clamp(0, 255)),
+                _latestConfig.surface.copyWith(
+                  subsurface: v.round().clamp(0, 255),
+                ),
+                recordUndo: false,
+              ),
+              onChangeEnd: (v) => _updateSurface(
+                _latestConfig.surface.copyWith(
+                  subsurface: v.round().clamp(0, 255),
+                ),
+                recordUndo: true,
               ),
             ),
           ],
@@ -1535,18 +1663,25 @@ class VVSurfaceTab extends StatelessWidget {
 
 class VVPerformanceTab extends StatelessWidget {
   final VVShaderConfig config;
-  final ValueChanged<VVShaderConfig> onConfigChanged;
+  final ValueListenable<VVShaderConfig>? configListenable;
+  final VVConfigChanged onConfigChanged;
 
   const VVPerformanceTab({
     super.key,
     required this.config,
+    this.configListenable,
     required this.onConfigChanged,
   });
 
   static Color get _accent => kVVPrimary;
 
-  void _updatePerf(PerformanceTierConfig next) {
-    onConfigChanged(config.copyWith(performance: next));
+  VVShaderConfig get _latestConfig => configListenable?.value ?? config;
+
+  void _updatePerf(PerformanceTierConfig next, {bool recordUndo = true}) {
+    onConfigChanged(
+      _latestConfig.copyWith(performance: next),
+      recordUndo: recordUndo,
+    );
   }
 
   static Color _scoreColor(String label) {
@@ -1582,12 +1717,20 @@ class VVPerformanceTab extends StatelessWidget {
     final score = computePerformanceScore(config);
     final scoreColor = _scoreColor(score.scoreLabel);
 
-    final activeProfile = TierProfile.forTier(perf.activeTier, perf);
-
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        VVPerfPreviewBanner(score: score, activeProfile: activeProfile),
+        VVScopedConfigBuilder(
+          fallback: config,
+          listenable: configListenable,
+          builder: (_, liveCfg) {
+            final livePerf = liveCfg.performance;
+            return VVPerfPreviewBanner(
+              score: computePerformanceScore(liveCfg),
+              activeProfile: TierProfile.forTier(livePerf.activeTier, livePerf),
+            );
+          },
+        ),
         const SizedBox(height: 12),
 
         // 1. Live Performance Score Meter Card
@@ -1921,7 +2064,16 @@ class VVPerformanceTab extends StatelessWidget {
               decimals: 0,
               accent: _accent,
               onChanged: (v) => _updatePerf(
-                perf.copyWith(octavesLow: v.round().clamp(1, 30)),
+                _latestConfig.performance.copyWith(
+                  octavesLow: v.round().clamp(1, 30),
+                ),
+                recordUndo: false,
+              ),
+              onChangeEnd: (v) => _updatePerf(
+                _latestConfig.performance.copyWith(
+                  octavesLow: v.round().clamp(1, 30),
+                ),
+                recordUndo: true,
               ),
             ),
             VVLabeledSlider(
@@ -1935,7 +2087,16 @@ class VVPerformanceTab extends StatelessWidget {
               decimals: 0,
               accent: _accent,
               onChanged: (v) => _updatePerf(
-                perf.copyWith(octavesMedium: v.round().clamp(1, 30)),
+                _latestConfig.performance.copyWith(
+                  octavesMedium: v.round().clamp(1, 30),
+                ),
+                recordUndo: false,
+              ),
+              onChangeEnd: (v) => _updatePerf(
+                _latestConfig.performance.copyWith(
+                  octavesMedium: v.round().clamp(1, 30),
+                ),
+                recordUndo: true,
               ),
             ),
             VVLabeledSlider(
@@ -1949,7 +2110,16 @@ class VVPerformanceTab extends StatelessWidget {
               decimals: 0,
               accent: _accent,
               onChanged: (v) => _updatePerf(
-                perf.copyWith(octavesHigh: v.round().clamp(1, 30)),
+                _latestConfig.performance.copyWith(
+                  octavesHigh: v.round().clamp(1, 30),
+                ),
+                recordUndo: false,
+              ),
+              onChangeEnd: (v) => _updatePerf(
+                _latestConfig.performance.copyWith(
+                  octavesHigh: v.round().clamp(1, 30),
+                ),
+                recordUndo: true,
               ),
             ),
             VVLabeledSlider(
@@ -1963,7 +2133,16 @@ class VVPerformanceTab extends StatelessWidget {
               decimals: 0,
               accent: _accent,
               onChanged: (v) => _updatePerf(
-                perf.copyWith(octavesUltra: v.round().clamp(1, 30)),
+                _latestConfig.performance.copyWith(
+                  octavesUltra: v.round().clamp(1, 30),
+                ),
+                recordUndo: false,
+              ),
+              onChangeEnd: (v) => _updatePerf(
+                _latestConfig.performance.copyWith(
+                  octavesUltra: v.round().clamp(1, 30),
+                ),
+                recordUndo: true,
               ),
             ),
             const Divider(color: kVVBorder, height: 20),
@@ -1976,7 +2155,16 @@ class VVPerformanceTab extends StatelessWidget {
               decimals: 0,
               accent: _accent,
               onChanged: (v) => _updatePerf(
-                perf.copyWith(texelLow: v.round().clamp(1, 1024)),
+                _latestConfig.performance.copyWith(
+                  texelLow: v.round().clamp(1, 1024),
+                ),
+                recordUndo: false,
+              ),
+              onChangeEnd: (v) => _updatePerf(
+                _latestConfig.performance.copyWith(
+                  texelLow: v.round().clamp(1, 1024),
+                ),
+                recordUndo: true,
               ),
             ),
             VVLabeledSlider(
@@ -1988,7 +2176,16 @@ class VVPerformanceTab extends StatelessWidget {
               decimals: 0,
               accent: _accent,
               onChanged: (v) => _updatePerf(
-                perf.copyWith(texelMedium: v.round().clamp(1, 1024)),
+                _latestConfig.performance.copyWith(
+                  texelMedium: v.round().clamp(1, 1024),
+                ),
+                recordUndo: false,
+              ),
+              onChangeEnd: (v) => _updatePerf(
+                _latestConfig.performance.copyWith(
+                  texelMedium: v.round().clamp(1, 1024),
+                ),
+                recordUndo: true,
               ),
             ),
             VVLabeledSlider(
@@ -2000,7 +2197,16 @@ class VVPerformanceTab extends StatelessWidget {
               decimals: 0,
               accent: _accent,
               onChanged: (v) => _updatePerf(
-                perf.copyWith(texelHigh: v.round().clamp(1, 1024)),
+                _latestConfig.performance.copyWith(
+                  texelHigh: v.round().clamp(1, 1024),
+                ),
+                recordUndo: false,
+              ),
+              onChangeEnd: (v) => _updatePerf(
+                _latestConfig.performance.copyWith(
+                  texelHigh: v.round().clamp(1, 1024),
+                ),
+                recordUndo: true,
               ),
             ),
             VVLabeledSlider(
@@ -2012,7 +2218,16 @@ class VVPerformanceTab extends StatelessWidget {
               decimals: 0,
               accent: _accent,
               onChanged: (v) => _updatePerf(
-                perf.copyWith(texelUltra: v.round().clamp(1, 1024)),
+                _latestConfig.performance.copyWith(
+                  texelUltra: v.round().clamp(1, 1024),
+                ),
+                recordUndo: false,
+              ),
+              onChangeEnd: (v) => _updatePerf(
+                _latestConfig.performance.copyWith(
+                  texelUltra: v.round().clamp(1, 1024),
+                ),
+                recordUndo: true,
               ),
             ),
           ],
@@ -2067,10 +2282,12 @@ class _TierSpecChip extends StatelessWidget {
 
 class VVExportTab extends StatefulWidget {
   final VVShaderConfig config;
-  final ValueChanged<VVShaderConfig> onConfigChanged;
+  final ValueListenable<VVShaderConfig>? configListenable;
+  final VVConfigChanged onConfigChanged;
   final Uint8List packIconBytes;
   final VoidCallback onPickIcon;
   final ValidationReport validationReport;
+  final ValueListenable<ValidationReport>? validationListenable;
   final List<int>? generatedPackBytes;
   final String? generatedPackName;
   final VoidCallback? onExportPack;
@@ -2080,10 +2297,12 @@ class VVExportTab extends StatefulWidget {
   const VVExportTab({
     super.key,
     required this.config,
+    this.configListenable,
     required this.onConfigChanged,
     required this.packIconBytes,
     required this.onPickIcon,
     required this.validationReport,
+    this.validationListenable,
     required this.generatedPackBytes,
     required this.generatedPackName,
     this.onExportPack,
@@ -2147,12 +2366,31 @@ class _VVExportTabState extends State<VVExportTab> {
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        VVExportPreviewBanner(
-          packIconBytes: widget.packIconBytes,
-          packName: cfg.packName,
-          version: cfg.packVersion,
-          isValid: report.isValid,
-          fileSizeInBytes: bytes?.length,
+        VVScopedConfigBuilder(
+          fallback: cfg,
+          listenable: widget.configListenable,
+          builder: (_, liveCfg) {
+            final vListenable = widget.validationListenable;
+            if (vListenable == null) {
+              return VVExportPreviewBanner(
+                packIconBytes: widget.packIconBytes,
+                packName: liveCfg.packName,
+                version: liveCfg.packVersion,
+                isValid: report.isValid,
+                fileSizeInBytes: bytes?.length,
+              );
+            }
+            return ValueListenableBuilder<ValidationReport>(
+              valueListenable: vListenable,
+              builder: (_, liveReport, _) => VVExportPreviewBanner(
+                packIconBytes: widget.packIconBytes,
+                packName: liveCfg.packName,
+                version: liveCfg.packVersion,
+                isValid: liveReport.isValid,
+                fileSizeInBytes: bytes?.length,
+              ),
+            );
+          },
         ),
         const SizedBox(height: 12),
 
@@ -2189,6 +2427,8 @@ class _VVExportTabState extends State<VVExportTab> {
                                 widget.packIconBytes,
                                 width: 64,
                                 height: 64,
+                                cacheWidth: 192,
+                                cacheHeight: 192,
                                 fit: BoxFit.cover,
                                 filterQuality: FilterQuality.none,
                                 errorBuilder: (_, _, _) => Icon(

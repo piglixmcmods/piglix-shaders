@@ -4,11 +4,13 @@
 // with static ui.Picture layer caching, zero-rebuild ValueNotifier animation ticks,
 // and automatic static fallback for Reduce Motion and Widget tests.
 
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'preview_motion_controller.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PUBLIC SCENE SPECIFICATION
@@ -288,6 +290,10 @@ class PiglixSceneView extends StatefulWidget {
   final PiglixSceneSpec spec;
   final bool animate;
 
+  /// Test-only counter tracking how many times [_compileScene] runs.
+  @visibleForTesting
+  static int debugCompileCount = 0;
+
   const PiglixSceneView({super.key, required this.spec, this.animate = true});
 
   @override
@@ -296,10 +302,22 @@ class PiglixSceneView extends StatefulWidget {
 
 class _PiglixSceneViewState extends State<PiglixSceneView>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  static const Duration _compileThrottle = Duration(milliseconds: 70);
+
   final ValueNotifier<double> _elapsedSec = ValueNotifier<double>(0.0);
   Ticker? _ticker;
   _CompiledScene? _compiled;
+  PiglixSceneSpec? _compiledSpec;
+  PiglixSceneSpec? _pendingSpec;
+  Timer? _recompileTimer;
+  Timer? _cooldownTimer;
   bool _isAppActive = true;
+  PreviewMotionController? _motionController;
+  bool _wasDragging = false;
+  int? _tabIndex;
+  int _lastTickMs = -1000;
+  int _accumulatedActiveUs = 0;
+  int _lastRawElapsedUs = 0;
 
   bool get _isWidgetTest => WidgetsBinding.instance.runtimeType
       .toString()
@@ -309,7 +327,78 @@ class _PiglixSceneViewState extends State<PiglixSceneView>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _compiled = _compileScene(widget.spec);
+    _applyCompileNow(widget.spec, notifyBuild: false);
+  }
+
+  void _applyCompileNow(PiglixSceneSpec spec, {required bool notifyBuild}) {
+    PiglixSceneView.debugCompileCount++;
+    final nextCompiled = _compileScene(spec);
+    final oldCompiled = _compiled;
+    _compiled = nextCompiled;
+    _compiledSpec = spec;
+    _pendingSpec = null;
+    oldCompiled?.dispose();
+    if (notifyBuild && mounted) {
+      setState(() {});
+    }
+  }
+
+  void _flushPendingCompile() {
+    _recompileTimer?.cancel();
+    _recompileTimer = null;
+    final pending = _pendingSpec;
+    if (!mounted || pending == null) return;
+    _pendingSpec = null;
+    if (pending == _compiledSpec) return;
+    _applyCompileNow(pending, notifyBuild: true);
+    _startCooldown();
+  }
+
+  void _startCooldown() {
+    _cooldownTimer?.cancel();
+    _cooldownTimer = Timer(_compileThrottle, () {
+      if (mounted &&
+          _pendingSpec != null &&
+          _motionController?.isDragging != true) {
+        _flushPendingCompile();
+      }
+    });
+  }
+
+  void _scheduleSpecUpdate(PiglixSceneSpec nextSpec) {
+    if (nextSpec == _compiledSpec && _pendingSpec == null) return;
+    if (nextSpec == _compiledSpec && _pendingSpec != null) {
+      _pendingSpec = null;
+      _recompileTimer?.cancel();
+      _recompileTimer = null;
+      return;
+    }
+
+    _pendingSpec = nextSpec;
+    final isDragging = _motionController?.isDragging ?? false;
+    final inThrottleWindow =
+        isDragging ||
+        (_cooldownTimer?.isActive ?? false) ||
+        (_recompileTimer?.isActive ?? false);
+
+    if (!inThrottleWindow) {
+      _applyCompileNow(nextSpec, notifyBuild: true);
+      _startCooldown();
+      return;
+    }
+
+    if (_recompileTimer?.isActive != true) {
+      _recompileTimer = Timer(_compileThrottle, _flushPendingCompile);
+    }
+  }
+
+  void _onMotionChanged() {
+    final isDragging = _motionController?.isDragging ?? false;
+    if (_wasDragging && !isDragging && _pendingSpec != null) {
+      _flushPendingCompile();
+    }
+    _wasDragging = isDragging;
+    _syncTicker();
   }
 
   @override
@@ -324,6 +413,14 @@ class _PiglixSceneViewState extends State<PiglixSceneView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final nextController = PreviewMotionScope.read(context);
+    if (!identical(nextController, _motionController)) {
+      _motionController?.removeListener(_onMotionChanged);
+      _motionController = nextController;
+      _wasDragging = _motionController?.isDragging ?? false;
+      _motionController?.addListener(_onMotionChanged);
+    }
+    _tabIndex = PreviewMotionTabScope.readTabIndex(context);
     _syncTicker();
   }
 
@@ -331,8 +428,7 @@ class _PiglixSceneViewState extends State<PiglixSceneView>
   void didUpdateWidget(covariant PiglixSceneView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.spec != widget.spec) {
-      _compiled?.dispose();
-      _compiled = _compileScene(widget.spec);
+      _scheduleSpecUpdate(widget.spec);
     }
     if (oldWidget.animate != widget.animate) {
       _syncTicker();
@@ -340,14 +436,36 @@ class _PiglixSceneViewState extends State<PiglixSceneView>
   }
 
   void _syncTicker() {
+    if (!mounted) return;
     final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final mc = _motionController;
+    final allowInTests = mc?.allowInTests ?? false;
+    final controllerAllows = mc?.shouldAnimateForTab(_tabIndex) ?? true;
     final shouldRun =
-        widget.animate && _isAppActive && !disableAnim && !_isWidgetTest;
+        widget.animate &&
+        _isAppActive &&
+        !disableAnim &&
+        controllerAllows &&
+        (allowInTests || !_isWidgetTest);
+
     if (shouldRun) {
       _ticker ??= createTicker((elapsed) {
-        _elapsedSec.value = elapsed.inMicroseconds / 1000000.0;
+        final rawUs = elapsed.inMicroseconds;
+        final deltaUs = rawUs >= _lastRawElapsedUs
+            ? rawUs - _lastRawElapsedUs
+            : 0;
+        _lastRawElapsedUs = rawUs;
+        _accumulatedActiveUs += deltaUs;
+        final minMs = _motionController?.minFrameIntervalMs ?? 0;
+        final nowMs = _accumulatedActiveUs ~/ 1000;
+        if (minMs > 0 && nowMs - _lastTickMs < minMs) {
+          return;
+        }
+        _lastTickMs = nowMs;
+        _elapsedSec.value = _accumulatedActiveUs / 1000000.0;
       });
       if (!_ticker!.isActive) {
+        _lastRawElapsedUs = 0;
         _ticker!.start();
       }
     } else {
@@ -360,6 +478,9 @@ class _PiglixSceneViewState extends State<PiglixSceneView>
 
   @override
   void dispose() {
+    _motionController?.removeListener(_onMotionChanged);
+    _recompileTimer?.cancel();
+    _cooldownTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.dispose();
     _elapsedSec.dispose();
@@ -3595,73 +3716,82 @@ class _SurfaceCompiled extends _CompiledScene {
       _rect(c, p, 137, 7, 6, 6, const Color(0xFFFFFBE6));
     });
 
-    final blocksPic = _recordPicture((c, p) {
-      final r = _Rng(55);
-      void drawBlock(
-        double bx,
-        void Function(void Function(double, double, double, double, Color)) fn,
-      ) {
-        fn((x, y, w, h, col) {
-          Color finalCol = col;
-          if (metal > 0.01) {
-            finalCol = _mix(finalCol, const Color(0xFFE2E8F0), metal * 0.25);
+    final bakedBlocks = <(double bx, List<Color> grid)>[];
+    final r = _Rng(55);
+    void bakeBlock(
+      double bx,
+      void Function(void Function(double, double, double, double, Color)) fn,
+    ) {
+      final grid = List<Color>.filled(256, const Color(0xFF000000));
+      fn((x, y, w, h, col) {
+        Color finalCol = col;
+        if (metal > 0.01) {
+          finalCol = _mix(finalCol, const Color(0xFFE2E8F0), metal * 0.25);
+        }
+        if (emissive > 0.01) {
+          finalCol = _mix(finalCol, const Color(0xFFFDE047), emissive * 0.35);
+        }
+        final x0 = x.round().clamp(0, 16);
+        final y0 = y.round().clamp(0, 16);
+        final x1 = (x + w).round().clamp(0, 16);
+        final y1 = (y + h).round().clamp(0, 16);
+        for (int gy = y0; gy < y1; gy++) {
+          for (int gx = x0; gx < x1; gx++) {
+            grid[gy * 16 + gx] = finalCol;
           }
-          if (emissive > 0.01) {
-            finalCol = _mix(finalCol, const Color(0xFFFDE047), emissive * 0.35);
-          }
-          _rect(c, p, bx + x * 2, 22 + y * 2, w * 2, h * 2, finalCol);
-        });
+        }
+      });
+      bakedBlocks.add((bx, grid));
+    }
+
+    bakeBlock(22, (P) {
+      P(0, 0, 16, 16, const Color(0xFFB8945F));
+      for (int y = 0; y < 16; y += 4) {
+        P(0, y.toDouble(), 16, 1, const Color(0xFFC9A672));
+        P(0, y + 3.0, 16, 1, const Color(0xFF7E6239));
+        P(
+          (y ~/ 4) % 2 != 0 ? 4.0 : 11.0,
+          y.toDouble(),
+          1,
+          3,
+          const Color(0xFF7E6239),
+        );
       }
+      for (int i = 0; i < 10; i++) {
+        P(
+          r.nextInt(15).toDouble(),
+          1.0 + r.nextInt(2) + 4 * r.nextInt(4),
+          2,
+          1,
+          const Color(0xFFA07A45),
+        );
+      }
+    });
 
-      drawBlock(22, (P) {
-        P(0, 0, 16, 16, const Color(0xFFB8945F));
-        for (int y = 0; y < 16; y += 4) {
-          P(0, y.toDouble(), 16, 1, const Color(0xFFC9A672));
-          P(0, y + 3.0, 16, 1, const Color(0xFF7E6239));
-          P(
-            (y ~/ 4) % 2 != 0 ? 4.0 : 11.0,
-            y.toDouble(),
-            1,
-            3,
-            const Color(0xFF7E6239),
-          );
-        }
-        for (int i = 0; i < 10; i++) {
-          P(
-            r.nextInt(15).toDouble(),
-            1.0 + r.nextInt(2) + 4 * r.nextInt(4),
-            2,
-            1,
-            const Color(0xFFA07A45),
-          );
-        }
-      });
+    bakeBlock(64, (P) {
+      P(0, 0, 16, 16, const Color(0xFF7D7D7D));
+      for (int i = 0; i < 40; i++) {
+        P(
+          r.nextInt(15).toDouble(),
+          r.nextInt(16).toDouble(),
+          1.0 + r.nextInt(2),
+          1,
+          r.next() < 0.5 ? const Color(0xFF6A6A6A) : const Color(0xFF8F8F8F),
+        );
+      }
+    });
 
-      drawBlock(64, (P) {
-        P(0, 0, 16, 16, const Color(0xFF7D7D7D));
-        for (int i = 0; i < 40; i++) {
-          P(
-            r.nextInt(15).toDouble(),
-            r.nextInt(16).toDouble(),
-            1.0 + r.nextInt(2),
-            1,
-            r.next() < 0.5 ? const Color(0xFF6A6A6A) : const Color(0xFF8F8F8F),
-          );
-        }
-      });
-
-      drawBlock(106, (P) {
-        P(0, 0, 16, 16, const Color(0xFFD8D8D8));
-        P(0, 0, 16, 1, const Color(0xFFF0F0F0));
-        P(0, 0, 1, 16, const Color(0xFFEAEAEA));
-        P(0, 15, 16, 1, const Color(0xFFA9A9A9));
-        P(15, 0, 1, 16, const Color(0xFFB4B4B4));
-        P(1, 7, 14, 1, const Color(0xFFC4C4C4));
-        P(1, 8, 14, 1, const Color(0xFFE6E6E6));
-        P(7, 1, 1, 6, const Color(0xFFC4C4C4));
-        P(7, 9, 1, 6, const Color(0xFFC4C4C4));
-        P(2, 2, 1, 1, const Color(0xFFFFFFFF));
-      });
+    bakeBlock(106, (P) {
+      P(0, 0, 16, 16, const Color(0xFFD8D8D8));
+      P(0, 0, 16, 1, const Color(0xFFF0F0F0));
+      P(0, 0, 1, 16, const Color(0xFFEAEAEA));
+      P(0, 15, 16, 1, const Color(0xFFA9A9A9));
+      P(15, 0, 1, 16, const Color(0xFFB4B4B4));
+      P(1, 7, 14, 1, const Color(0xFFC4C4C4));
+      P(1, 8, 14, 1, const Color(0xFFE6E6E6));
+      P(7, 1, 1, 6, const Color(0xFFC4C4C4));
+      P(7, 9, 1, 6, const Color(0xFFC4C4C4));
+      P(2, 2, 1, 1, const Color(0xFFFFFFFF));
     });
 
     _floorAndBlocks = _recordPicture((c, p) {
@@ -3679,23 +3809,52 @@ class _SurfaceCompiled extends _CompiledScene {
         _rect(c, p, x - 8, 54, 34, 3, const Color(0xFF000000), 0.22);
       }
 
-      // Mirror reflection clipped to floor
+      // Mirror reflection using flattened non-overlapping pre-tinted paints
+      // (visually equivalent to saveLayer composite without an offscreen layer).
       if (_k > 0.005) {
+        final refAlpha = _k * 0.55;
         c.save();
         c.clipRect(const Rect.fromLTWH(0, 54, _sceneW, 26));
-        c.saveLayer(
-          const Rect.fromLTWH(0, 54, _sceneW, 26),
-          Paint()..color = Color.fromRGBO(255, 255, 255, _k * 0.55),
-        );
-        c.translate(0, 108);
-        c.scale(1, -1);
-        c.drawPicture(blocksPic);
-        c.restore();
+        for (final entry in bakedBlocks) {
+          final bx = entry.$1;
+          final grid = entry.$2;
+          for (int gy = 3; gy < 16; gy++) {
+            final ry = 54.0 + (15 - gy) * 2.0;
+            for (int gx = 0; gx < 16; gx++) {
+              _rect(
+                c,
+                p,
+                bx + gx * 2.0,
+                ry,
+                2.0,
+                2.0,
+                grid[gy * 16 + gx],
+                refAlpha,
+              );
+            }
+          }
+        }
         c.restore();
       }
 
-      // Blocks
-      c.drawPicture(blocksPic);
+      // Blocks (drawn directly from baked opaque 16x16 texels)
+      for (final entry in bakedBlocks) {
+        final bx = entry.$1;
+        final grid = entry.$2;
+        for (int gy = 0; gy < 16; gy++) {
+          for (int gx = 0; gx < 16; gx++) {
+            _rect(
+              c,
+              p,
+              bx + gx * 2.0,
+              22.0 + gy * 2.0,
+              2.0,
+              2.0,
+              grid[gy * 16 + gx],
+            );
+          }
+        }
+      }
 
       // Specular corner/edge highlights + optional subsurface edge
       for (final x in _bx) {
@@ -3709,8 +3868,6 @@ class _SurfaceCompiled extends _CompiledScene {
 
       _rect(c, p, 0, 56, _sceneW, 1, const Color(0xFFFFFFFF), _k * 0.35);
     });
-
-    blocksPic.dispose();
   }
 
   @override

@@ -690,4 +690,40 @@ class EditorDraftStore {
     }
     return null;
   }
+
+  /// Deep equality check across all [VVShaderConfig] settings & biome maps.
+  static bool configsEqual(VVShaderConfig a, VVShaderConfig b) {
+    if (identical(a, b)) return true;
+    if (a.configVersion != b.configVersion ||
+        a.biomeListVersion != b.biomeListVersion ||
+        a.packName != b.packName ||
+        a.packDescription != b.packDescription ||
+        a.exportTarget != b.exportTarget ||
+        a.activeMood != b.activeMood) {
+      return false;
+    }
+    return _jsonValuesEqual(configToJson(a), configToJson(b));
+  }
+
+  static bool _jsonValuesEqual(Object? a, Object? b) {
+    if (identical(a, b)) return true;
+    if (a is Map && b is Map) {
+      if (a.length != b.length) return false;
+      for (final entry in a.entries) {
+        if (!b.containsKey(entry.key) ||
+            !_jsonValuesEqual(entry.value, b[entry.key])) {
+          return false;
+        }
+      }
+      return true;
+    }
+    if (a is List && b is List) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (!_jsonValuesEqual(a[i], b[i])) return false;
+      }
+      return true;
+    }
+    return a == b;
+  }
 }

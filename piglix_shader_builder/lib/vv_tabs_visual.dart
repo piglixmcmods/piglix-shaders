@@ -7,12 +7,11 @@
 //   5. VVColorMoodTab    (Tab 4 - Color & Mood)
 
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'vv_config.dart';
 import 'vv_editor_widgets.dart';
 import 'vv_tab_previews.dart';
-
-typedef VVConfigChanged = void Function(VVShaderConfig next, {bool recordUndo});
 
 // ─── SHARED PRIVATE HELPERS ───────────────────────────────────────────────────
 
@@ -95,11 +94,13 @@ Widget _vvSubgroupLabel(String text) {
 
 class VVSkyTimeTab extends StatefulWidget {
   final VVShaderConfig config;
+  final ValueListenable<VVShaderConfig>? configListenable;
   final VVConfigChanged onConfigChanged;
 
   const VVSkyTimeTab({
     super.key,
     required this.config,
+    this.configListenable,
     required this.onConfigChanged,
   });
 
@@ -118,9 +119,12 @@ class _VVSkyTimeTabState extends State<VVSkyTimeTab> {
     _ => 'Noon',
   };
 
+  VVShaderConfig get _latestConfig =>
+      widget.configListenable?.value ?? widget.config;
+
   void _updateAtm(AtmosphereConfig nextAtm, {required bool recordUndo}) {
     widget.onConfigChanged(
-      widget.config.copyWith(atmosphere: nextAtm),
+      _latestConfig.copyWith(atmosphere: nextAtm),
       recordUndo: recordUndo,
     );
   }
@@ -180,7 +184,6 @@ class _VVSkyTimeTabState extends State<VVSkyTimeTab> {
   @override
   Widget build(BuildContext context) {
     final atm = widget.config.atmosphere;
-    final l = widget.config.lighting;
     final isNight = _phaseIdx == 3;
 
     final previewHorizon = switch (_phaseIdx) {
@@ -198,12 +201,16 @@ class _VVSkyTimeTabState extends State<VVSkyTimeTab> {
 
     return _vvTabListView(
       children: [
-        VVSkyPreviewBanner(
-          atmosphere: atm,
-          lighting: l,
-          fogColor: widget.config.fog.airFogColor,
-          waterColor: widget.config.fog.waterFogColor,
-          selectedPhase: _phaseIdx,
+        VVScopedConfigBuilder(
+          fallback: widget.config,
+          listenable: widget.configListenable,
+          builder: (_, liveCfg) => VVSkyPreviewBanner(
+            atmosphere: liveCfg.atmosphere,
+            lighting: liveCfg.lighting,
+            fogColor: liveCfg.fog.airFogColor,
+            waterColor: liveCfg.fog.waterFogColor,
+            selectedPhase: _phaseIdx,
+          ),
         ),
         VVSectionCard(
           title: 'Time of Day',
@@ -480,11 +487,13 @@ class _VVSkyTimeTabState extends State<VVSkyTimeTab> {
 
 class VVLightShadowsTab extends StatefulWidget {
   final VVShaderConfig config;
+  final ValueListenable<VVShaderConfig>? configListenable;
   final VVConfigChanged onConfigChanged;
 
   const VVLightShadowsTab({
     super.key,
     required this.config,
+    this.configListenable,
     required this.onConfigChanged,
   });
 
@@ -497,9 +506,12 @@ class _VVLightShadowsTabState extends State<VVLightShadowsTab> {
   int _sunPhase = 0; // 0 = Noon, 1 = Sunset, 2 = Sunrise, 3 = Night Moon
   int _selectedLightGroup = 1; // 0..6 (Defaults to Lanterns)
 
+  VVShaderConfig get _latestConfig =>
+      widget.configListenable?.value ?? widget.config;
+
   void _updateLighting(LightingConfig next, {required bool recordUndo}) {
     widget.onConfigChanged(
-      widget.config.copyWith(lighting: next),
+      _latestConfig.copyWith(lighting: next),
       recordUndo: recordUndo,
     );
   }
@@ -550,11 +562,15 @@ class _VVLightShadowsTabState extends State<VVLightShadowsTab> {
 
     return _vvTabListView(
       children: [
-        VVLightingPreviewBanner(
-          mode: _lightMode,
-          lighting: l,
-          sunPhase: _sunPhase,
-          activeLightGroupIndex: _selectedLightGroup,
+        VVScopedConfigBuilder(
+          fallback: widget.config,
+          listenable: widget.configListenable,
+          builder: (_, liveCfg) => VVLightingPreviewBanner(
+            mode: _lightMode,
+            lighting: liveCfg.lighting,
+            sunPhase: _sunPhase,
+            activeLightGroupIndex: _selectedLightGroup,
+          ),
         ),
         VVSectionCard(
           title: 'Light Source',
@@ -967,21 +983,24 @@ class _BlockLightGroupRow extends StatelessWidget {
                           onChanged(group.copyWith(color: picked));
                         }
                       },
-                child: Opacity(
-                  opacity: isLockedColor ? 0.65 : 1.0,
-                  child: VVPixelBox(
-                    fillColor: effectiveColor,
-                    borderColor: effectiveColor,
-                    borderWidth: 1.5,
-                    step: 2.0,
-                    hasShadow: false,
-                    child: SizedBox(
-                      width: 38,
-                      height: 38,
-                      child: VVSceneArtwork(
-                        type: sceneType,
-                        color: effectiveColor,
-                      ),
+                child: VVPixelBox(
+                  fillColor: isLockedColor
+                      ? Color.lerp(kVVCard, effectiveColor, 0.65)!
+                      : effectiveColor,
+                  borderColor: isLockedColor
+                      ? effectiveColor.withValues(alpha: 0.65)
+                      : effectiveColor,
+                  borderWidth: 1.5,
+                  step: 2.0,
+                  hasShadow: false,
+                  child: SizedBox(
+                    width: 38,
+                    height: 38,
+                    child: VVSceneArtwork(
+                      type: sceneType,
+                      color: isLockedColor
+                          ? Color.lerp(kVVCard, effectiveColor, 0.65)!
+                          : effectiveColor,
                     ),
                   ),
                 ),
@@ -1095,11 +1114,13 @@ class _BlockLightGroupRow extends StatelessWidget {
 
 class VVFogAirTab extends StatefulWidget {
   final VVShaderConfig config;
+  final ValueListenable<VVShaderConfig>? configListenable;
   final VVConfigChanged onConfigChanged;
 
   const VVFogAirTab({
     super.key,
     required this.config,
+    this.configListenable,
     required this.onConfigChanged,
   });
 
@@ -1110,9 +1131,12 @@ class VVFogAirTab extends StatefulWidget {
 class _VVFogAirTabState extends State<VVFogAirTab> {
   int _fogMode = 0; // 0 = Air Fog, 1 = Weather Fog, 2 = Underwater
 
+  VVShaderConfig get _latestConfig =>
+      widget.configListenable?.value ?? widget.config;
+
   void _updateFog(FogConfig next, {required bool recordUndo}) {
     widget.onConfigChanged(
-      widget.config.copyWith(fog: next),
+      _latestConfig.copyWith(fog: next),
       recordUndo: recordUndo,
     );
   }
@@ -1207,7 +1231,12 @@ class _VVFogAirTabState extends State<VVFogAirTab> {
 
     return _vvTabListView(
       children: [
-        VVFogPreviewBanner(mode: _fogMode, fog: f),
+        VVScopedConfigBuilder(
+          fallback: widget.config,
+          listenable: widget.configListenable,
+          builder: (_, liveCfg) =>
+              VVFogPreviewBanner(mode: _fogMode, fog: liveCfg.fog),
+        ),
         VVSectionCard(
           title: 'Fog Type',
           children: [
@@ -1416,11 +1445,13 @@ class _VVFogAirTabState extends State<VVFogAirTab> {
 
 class VVWaterTab extends StatefulWidget {
   final VVShaderConfig config;
+  final ValueListenable<VVShaderConfig>? configListenable;
   final VVConfigChanged onConfigChanged;
 
   const VVWaterTab({
     super.key,
     required this.config,
+    this.configListenable,
     required this.onConfigChanged,
   });
 
@@ -1477,11 +1508,14 @@ class _VVWaterTabState extends State<VVWaterTab> {
     };
   }
 
+  VVShaderConfig get _latestConfig =>
+      widget.configListenable?.value ?? widget.config;
+
   void _updateWaterGlobal(
     WaterGlobalSettings nextGlobal, {
     required bool recordUndo,
   }) {
-    final cfg = widget.config;
+    final cfg = _latestConfig;
     WaterPresetConfig sync(WaterPresetConfig p) => p.copyWith(
       wavesEnabled: nextGlobal.wavesEnabled,
       causticsEnabled: nextGlobal.causticsEnabled,
@@ -1506,7 +1540,7 @@ class _VVWaterTabState extends State<VVWaterTab> {
     WaterPresetConfig nextPreset, {
     required bool recordUndo,
   }) {
-    final cfg = widget.config;
+    final cfg = _latestConfig;
     final nextCfg = switch (_selectedPresetIdx) {
       1 => cfg.copyWith(waterOcean: nextPreset),
       2 => cfg.copyWith(waterDeepOcean: nextPreset),
@@ -1581,10 +1615,14 @@ class _VVWaterTabState extends State<VVWaterTab> {
 
     return _vvTabListView(
       children: [
-        VVWaterPreviewBanner(
-          waterGlobal: wg,
-          preset: preset,
-          presetName: presetName,
+        VVScopedConfigBuilder(
+          fallback: widget.config,
+          listenable: widget.configListenable,
+          builder: (_, liveCfg) => VVWaterPreviewBanner(
+            waterGlobal: liveCfg.waterGlobal,
+            preset: _currentPreset(liveCfg),
+            presetName: presetName,
+          ),
         ),
         VVSectionCard(
           title: 'Water Biomes',
@@ -1837,11 +1875,13 @@ class _VVWaterTabState extends State<VVWaterTab> {
 
 class VVColorMoodTab extends StatelessWidget {
   final VVShaderConfig config;
+  final ValueListenable<VVShaderConfig>? configListenable;
   final VVConfigChanged onConfigChanged;
 
   const VVColorMoodTab({
     super.key,
     required this.config,
+    this.configListenable,
     required this.onConfigChanged,
   });
 
@@ -1896,9 +1936,11 @@ class VVColorMoodTab extends StatelessWidget {
     (channel: 'B', color: Color(0xFF60A5FA)),
   ];
 
+  VVShaderConfig get _latestConfig => configListenable?.value ?? config;
+
   void _updateCg(ColorGradingConfig next, {required bool recordUndo}) {
     onConfigChanged(
-      config.copyWith(colorGrading: next),
+      _latestConfig.copyWith(colorGrading: next),
       recordUndo: recordUndo,
     );
   }
@@ -1998,7 +2040,14 @@ class VVColorMoodTab extends StatelessWidget {
 
     return _vvTabListView(
       children: [
-        VVColorPreviewBanner(colorGrading: cg, activeMood: config.activeMood),
+        VVScopedConfigBuilder(
+          fallback: config,
+          listenable: configListenable,
+          builder: (_, liveCfg) => VVColorPreviewBanner(
+            colorGrading: liveCfg.colorGrading,
+            activeMood: liveCfg.activeMood,
+          ),
+        ),
         VVSectionCard(
           title: 'Visual Mood',
           children: [

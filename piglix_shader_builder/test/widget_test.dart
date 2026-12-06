@@ -431,19 +431,34 @@ void main() {
         expect(find.text('5. Play'), findsOneWidget);
         expect(find.text('OFFICIAL SCREENSHOT'), findsNothing);
 
-        // Tap Next to advance to Step 2
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
-        expect(find.text('STEP 02'), findsOneWidget);
-        expect(find.text('Prev'), findsOneWidget);
+        // Tap Next repeatedly -> Step 5 tab auto-scrolls visibly inside dialog bounds
+        for (var i = 0; i < 4; i++) {
+          await tester.tap(find.text('Next'));
+          await tester.pumpAndSettle();
+        }
+        expect(find.text('STEP 05'), findsOneWidget);
+        expect(find.text('Done'), findsOneWidget);
+        final dialogRect = tester.getRect(find.byType(Dialog));
+        final playTabRect = tester.getRect(find.text('5. Play'));
+        expect(playTabRect.left, greaterThanOrEqualTo(dialogRect.left));
+        expect(playTabRect.right, lessThanOrEqualTo(dialogRect.right));
 
-        // Tap direct tab "5. Play" after ensuring it is visible in the horizontal scroll view
+        // Tap Prev back to Step 1 -> 1. Generate auto-scrolls back inside dialog bounds
+        for (var i = 0; i < 4; i++) {
+          await tester.tap(find.text('Prev'));
+          await tester.pumpAndSettle();
+        }
+        expect(find.text('STEP 01'), findsOneWidget);
+        final genTabRect = tester.getRect(find.text('1. Generate'));
+        expect(genTabRect.left, greaterThanOrEqualTo(dialogRect.left));
+        expect(genTabRect.right, lessThanOrEqualTo(dialogRect.right));
+
+        // Tap direct tab "5. Play" (after ensuring reachable) then Done to dismiss modal
         final playTab = find.text('5. Play');
         await tester.ensureVisible(playTab);
         await tester.tap(playTab);
         await tester.pumpAndSettle();
         expect(find.text('STEP 05'), findsOneWidget);
-        expect(find.text('Done'), findsOneWidget);
 
         // Tap Done to dismiss modal
         await tester.tap(find.text('Done'));

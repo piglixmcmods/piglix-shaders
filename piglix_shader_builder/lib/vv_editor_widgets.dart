@@ -4,11 +4,39 @@
 
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import 'preview_motion_controller.dart';
+import 'vv_config.dart';
 import 'vv_tab_previews.dart';
 import 'vv_guide_modal.dart';
+
+typedef VVConfigChanged = void Function(VVShaderConfig next, {bool recordUndo});
+
+class VVScopedConfigBuilder extends StatelessWidget {
+  final VVShaderConfig fallback;
+  final ValueListenable<VVShaderConfig>? listenable;
+  final Widget Function(BuildContext context, VVShaderConfig config) builder;
+
+  const VVScopedConfigBuilder({
+    super.key,
+    required this.fallback,
+    this.listenable,
+    required this.builder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l = listenable;
+    if (l == null) return builder(context, fallback);
+    return ValueListenableBuilder<VVShaderConfig>(
+      valueListenable: l,
+      builder: (ctx, cfg, _) => builder(ctx, cfg),
+    );
+  }
+}
 
 // ─── UNIFIED HOME-SCREEN OBSIDIAN & EMERALD PALETTE ───────────────────────────
 const Color kVVBackground = Color(0xFF080D14);
@@ -386,7 +414,7 @@ class _VVVoxelSliderThumbShape extends SliderComponentShape {
   }
 }
 
-class VVLabeledSlider extends StatelessWidget {
+class VVLabeledSlider extends StatefulWidget {
   final String label;
   final String tooltip;
   final double value;
@@ -420,30 +448,71 @@ class VVLabeledSlider extends StatelessWidget {
     this.onChangeEnd,
   });
 
-  double _stepAmount() {
-    final range = (max - min).abs();
-    if (divisions != null && divisions! > 0) {
-      return range / divisions!;
+  @override
+  State<VVLabeledSlider> createState() => _VVLabeledSliderState();
+}
+
+class _VVLabeledSliderState extends State<VVLabeledSlider> {
+  late final ValueNotifier<double> _valueNotifier;
+
+  double get _safeMax => widget.max >= widget.min ? widget.max : widget.min;
+
+  double _clamp(double v) =>
+      (v.isNaN ? widget.min : v.clamp(widget.min, _safeMax)).toDouble();
+
+  @override
+  void initState() {
+    super.initState();
+    _valueNotifier = ValueNotifier<double>(_clamp(widget.value));
+  }
+
+  @override
+  void didUpdateWidget(covariant VVLabeledSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextClamped = _clamp(widget.value);
+    if (oldWidget.value != widget.value ||
+        oldWidget.min != widget.min ||
+        oldWidget.max != widget.max) {
+      if (_valueNotifier.value != nextClamped) {
+        _valueNotifier.value = nextClamped;
+      }
     }
-    if (decimals == 0) return math.max(1.0, (range / 40.0).roundToDouble());
+  }
+
+  @override
+  void dispose() {
+    _valueNotifier.dispose();
+    super.dispose();
+  }
+
+  double _stepAmount() {
+    final range = (widget.max - widget.min).abs();
+    if (widget.divisions != null && widget.divisions! > 0) {
+      return range / widget.divisions!;
+    }
+    if (widget.decimals == 0) {
+      return math.max(1.0, (range / 40.0).roundToDouble());
+    }
     return double.parse(
-      (range / 40.0).toStringAsFixed(decimals),
+      (range / 40.0).toStringAsFixed(widget.decimals),
     ).clamp(0.001, range);
   }
 
-  void _nudge(double dir, double clamped, double safeMax) {
-    final next = (clamped + dir * _stepAmount()).clamp(min, safeMax).toDouble();
+  void _nudge(double dir) {
+    if (!widget.enabled) return;
+    final current = _clamp(_valueNotifier.value);
+    if (dir < 0 && current <= widget.min) return;
+    if (dir > 0 && current >= _safeMax) return;
+    final next = _clamp(current + dir * _stepAmount());
     HapticFeedback.selectionClick();
-    onChanged(next);
-    onChangeEnd?.call(next);
+    _valueNotifier.value = next;
+    widget.onChanged(next);
+    widget.onChangeEnd?.call(next);
   }
 
   @override
   Widget build(BuildContext context) {
-    final safeMax = max >= min ? max : min;
-    final clamped = (value.isNaN ? min : value.clamp(min, safeMax)).toDouble();
-    final formatted = clamped.toStringAsFixed(decimals);
-    final valueText = '$formatted$unit';
+    final safeMax = _safeMax;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -453,29 +522,30 @@ class VVLabeledSlider extends StatelessWidget {
         borderWidth: 1.2,
         step: 2.5,
         hasShadow: false,
+        clipContents: false,
         padding: const EdgeInsets.fromLTRB(10, 9, 10, 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildRowTitleBlock(
-              label: label,
-              tooltip: tooltip,
-              isPackWide: isPackWide,
-              isExperimental: isExperimental,
-              enabled: enabled,
+              label: widget.label,
+              tooltip: widget.tooltip,
+              isPackWide: widget.isPackWide,
+              isExperimental: widget.isExperimental,
+              enabled: widget.enabled,
               endWidget: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _nudgeBtn(
                     icon: Icons.remove_rounded,
-                    enabled: enabled && clamped > min,
-                    onTap: () => _nudge(-1, clamped, safeMax),
+                    enabled: widget.enabled,
+                    onTap: () => _nudge(-1),
                   ),
                   const SizedBox(width: 4),
                   VVPixelBox(
                     fillColor: kVVSurface,
-                    borderColor: enabled
-                        ? accent.withValues(alpha: 0.50)
+                    borderColor: widget.enabled
+                        ? widget.accent.withValues(alpha: 0.50)
                         : kVVBorder,
                     borderWidth: 1.1,
                     step: 1.5,
@@ -484,47 +554,85 @@ class VVLabeledSlider extends StatelessWidget {
                       horizontal: 8,
                       vertical: 3,
                     ),
-                    child: Text(
-                      valueText,
-                      style: TextStyle(
-                        color: enabled ? accent : Colors.white38,
-                        fontFamily: 'monospace',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _valueNotifier,
+                      builder: (_, val, _) {
+                        final formatted = val.toStringAsFixed(widget.decimals);
+                        return Text(
+                          '$formatted${widget.unit}',
+                          style: TextStyle(
+                            color: widget.enabled
+                                ? widget.accent
+                                : Colors.white38,
+                            fontFamily: 'monospace',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        );
+                      },
                     ),
                   ),
                   const SizedBox(width: 4),
                   _nudgeBtn(
                     icon: Icons.add_rounded,
-                    enabled: enabled && clamped < safeMax,
-                    onTap: () => _nudge(1, clamped, safeMax),
+                    enabled: widget.enabled,
+                    onTap: () => _nudge(1),
                   ),
                 ],
               ),
             ),
-            SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                activeTrackColor: enabled ? accent : Colors.white24,
-                inactiveTrackColor: kVVSurface,
-                disabledActiveTrackColor: Colors.white24,
-                disabledInactiveTrackColor: kVVSurface,
-                thumbColor: enabled ? accent : Colors.white38,
-                overlayColor: accent.withValues(alpha: 0.14),
-                trackHeight: 5,
-                thumbShape: _VVVoxelSliderThumbShape(
-                  fillColor: enabled ? accent : Colors.white38,
-                ),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-              ),
-              child: Slider(
-                value: clamped,
-                min: min,
-                max: safeMax,
-                divisions: safeMax > min ? divisions : null,
-                onChanged: enabled ? onChanged : null,
-                onChangeEnd: enabled ? onChangeEnd : null,
-              ),
+            ValueListenableBuilder<double>(
+              valueListenable: _valueNotifier,
+              builder: (context, val, _) {
+                final clamped = _clamp(val);
+                return SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    activeTrackColor: widget.enabled
+                        ? widget.accent
+                        : Colors.white24,
+                    inactiveTrackColor: kVVSurface,
+                    disabledActiveTrackColor: Colors.white24,
+                    disabledInactiveTrackColor: kVVSurface,
+                    thumbColor: widget.enabled ? widget.accent : Colors.white38,
+                    overlayColor: widget.accent.withValues(alpha: 0.14),
+                    trackHeight: 5,
+                    thumbShape: _VVVoxelSliderThumbShape(
+                      fillColor: widget.enabled
+                          ? widget.accent
+                          : Colors.white38,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 14,
+                    ),
+                  ),
+                  child: Slider(
+                    value: clamped,
+                    min: widget.min,
+                    max: safeMax,
+                    divisions: safeMax > widget.min ? widget.divisions : null,
+                    onChangeStart: widget.enabled
+                        ? (_) {
+                            PreviewMotionScope.read(context)?.beginDrag();
+                          }
+                        : null,
+                    onChanged: widget.enabled
+                        ? (v) {
+                            final next = _clamp(v);
+                            _valueNotifier.value = next;
+                            widget.onChanged(next);
+                          }
+                        : null,
+                    onChangeEnd: widget.enabled
+                        ? (v) {
+                            PreviewMotionScope.read(context)?.endDrag();
+                            final next = _clamp(v);
+                            _valueNotifier.value = next;
+                            widget.onChangeEnd?.call(next);
+                          }
+                        : null,
+                  ),
+                );
+              },
             ),
           ],
         ),

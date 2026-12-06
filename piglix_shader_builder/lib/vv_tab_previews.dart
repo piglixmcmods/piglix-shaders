@@ -2,11 +2,14 @@
 // Unified Obsidian & Emerald live previews, mini tab icons, and boxy scene cards
 // for all 9 tabs of the Piglix Vibrant Visuals Shader Builder.
 
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'performance_tiers.dart';
 import 'piglix_scenes.dart';
+import 'preview_motion_controller.dart';
 import 'vv_config.dart';
 
 // Unified Home-screen Obsidian & Emerald colors (duplicated locally to avoid
@@ -16,12 +19,40 @@ const Color _kCard = Color(0xFF141F2D);
 const Color _kBorder = Color(0xFF1E293B);
 const Color _kEmerald = Color(0xFF22C55E);
 
+typedef _PixelPathKey = ({
+  double w,
+  double h,
+  double inset,
+  double step,
+  bool shadow,
+});
+
+class _VVPixelPathCache {
+  static const int _maxEntries = 256;
+  static final LinkedHashMap<_PixelPathKey, Path> _cache =
+      LinkedHashMap<_PixelPathKey, Path>();
+
+  static Path getOrCreate(_PixelPathKey key, Path Function() build) {
+    final existing = _cache.remove(key);
+    if (existing != null) {
+      _cache[key] = existing;
+      return existing;
+    }
+    final created = build();
+    if (_cache.length >= _maxEntries) {
+      _cache.remove(_cache.keys.first);
+    }
+    _cache[key] = created;
+    return created;
+  }
+}
+
 /// Stepped 90-degree Minecraft pixelated corner clipper matching Home screen (new_ui.dart).
 class VVPixelatedClipper extends CustomClipper<Path> {
   final double step;
   const VVPixelatedClipper([this.step = 3.0]);
 
-  static Path createPixelPath(double w, double h, double inset, double s) {
+  static Path _buildPixelPath(double w, double h, double inset, double s) {
     final maxStep = math.max(0.5, math.min(w, h) * 0.20);
     final cs = s.clamp(0.5, maxStep);
     final l = inset;
@@ -51,6 +82,22 @@ class VVPixelatedClipper extends CustomClipper<Path> {
       ..lineTo(l + cs, t + cs)
       ..lineTo(l + cs * 2, t + cs)
       ..close();
+  }
+
+  static Path createPixelPath(double w, double h, double inset, double s) {
+    final key = (w: w, h: h, inset: inset, step: s, shadow: false);
+    return _VVPixelPathCache.getOrCreate(
+      key,
+      () => _buildPixelPath(w, h, inset, s),
+    );
+  }
+
+  static Path createShadowPath(double w, double h, double s) {
+    final key = (w: w, h: h, inset: 0.0, step: s, shadow: true);
+    return _VVPixelPathCache.getOrCreate(
+      key,
+      () => createPixelPath(w, h, 0.0, s).shift(const Offset(0, 2.5)),
+    );
   }
 
   @override
@@ -85,9 +132,9 @@ class VVPixelatedCardPainter extends CustomPainter {
     final h = size.height;
 
     if (hasShadow) {
-      final shadowPath = VVPixelatedClipper.createPixelPath(w, h, 0, step);
+      final shadowPath = VVPixelatedClipper.createShadowPath(w, h, step);
       canvas.drawPath(
-        shadowPath.shift(const Offset(0, 2.5)),
+        shadowPath,
         Paint()..color = Colors.black.withValues(alpha: 0.42),
       );
     }
@@ -177,6 +224,7 @@ class VVPixelBox extends StatelessWidget {
   final bool hasShadow;
   final double innerHighlightAlpha;
   final EdgeInsetsGeometry? padding;
+  final bool? clipContents;
 
   const VVPixelBox({
     super.key,
@@ -188,7 +236,23 @@ class VVPixelBox extends StatelessWidget {
     this.hasShadow = true,
     this.innerHighlightAlpha = 0.10,
     this.padding,
+    this.clipContents,
   });
+
+  bool get _shouldClip {
+    if (clipContents != null) return clipContents!;
+    final p = padding;
+    if (p is EdgeInsets) {
+      final clear = step * 2.0;
+      if (p.left >= clear &&
+          p.top >= clear &&
+          p.right >= clear &&
+          p.bottom >= clear) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -209,7 +273,13 @@ class VVPixelBox extends StatelessWidget {
         borderWidth: borderWidth,
         step: step,
       ),
-      child: ClipPath(clipper: VVPixelatedClipper(step), child: content),
+      child: _shouldClip
+          ? ClipPath(
+              clipper: VVPixelatedClipper(step),
+              clipBehavior: Clip.hardEdge,
+              child: content,
+            )
+          : content,
     );
   }
 }
@@ -235,12 +305,15 @@ class VVPreviewFrame extends StatelessWidget {
       borderWidth: 1.5,
       step: 3.5,
       hasShadow: true,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        height: height,
-        width: double.infinity,
-        child: child,
+      clipContents: true,
+      child: RepaintBoundary(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          height: height,
+          width: double.infinity,
+          child: child,
+        ),
       ),
     );
   }
@@ -3595,84 +3668,113 @@ class _VVReactiveMotion extends StatefulWidget {
 }
 
 class _VVReactiveMotionState extends State<_VVReactiveMotion>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  double _basePhase = 0.0;
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  static const double _loopSeconds = 48.0;
+  final ValueNotifier<double> _phaseNotifier = ValueNotifier<double>(0.0);
+  Ticker? _ticker;
+  PreviewMotionController? _motionController;
+  int? _tabIndex;
   bool _disableAnimations = false;
+  bool _isAppResumed = true;
+  int _lastTickMs = -1000;
+  int _accumulatedActiveUs = 0;
+  int _lastRawElapsedUs = 0;
 
-  bool get _isRunningContinuous =>
-      widget.continuous &&
-      !_disableAnimations &&
-      !WidgetsBinding.instance.runtimeType.toString().contains(
-        'TestWidgetsFlutterBinding',
-      );
+  bool get _isWidgetTest => WidgetsBinding.instance.runtimeType
+      .toString()
+      .contains('TestWidgetsFlutterBinding');
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: _isRunningContinuous
-          ? const Duration(seconds: 48)
-          : const Duration(milliseconds: 520),
-    );
-    if (_isRunningContinuous) {
-      _ctrl.repeat();
-    } else {
-      _ctrl.forward(from: 0.0);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final active = state == AppLifecycleState.resumed;
+    if (active != _isAppResumed) {
+      _isAppResumed = active;
+      _syncTicker();
     }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final nextDisable = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (nextDisable != _disableAnimations) {
-      _disableAnimations = nextDisable;
-      if (_isRunningContinuous) {
-        _ctrl.duration = const Duration(seconds: 48);
-        if (!_ctrl.isAnimating) _ctrl.repeat();
-      } else {
-        _ctrl.stop();
-        _ctrl.duration = const Duration(milliseconds: 520);
-      }
+    _disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final nextController = PreviewMotionScope.read(context);
+    if (!identical(nextController, _motionController)) {
+      _motionController?.removeListener(_syncTicker);
+      _motionController = nextController;
+      _motionController?.addListener(_syncTicker);
     }
+    _tabIndex = PreviewMotionTabScope.readTabIndex(context);
+    _syncTicker();
   }
 
   @override
   void didUpdateWidget(covariant _VVReactiveMotion oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_isRunningContinuous) {
-      if (!_ctrl.isAnimating) {
-        _ctrl.duration = const Duration(seconds: 48);
-        _ctrl.repeat();
+    _syncTicker();
+  }
+
+  void _syncTicker() {
+    if (!mounted) return;
+    final mc = _motionController;
+    final allowInTests = mc?.allowInTests ?? false;
+    final controllerAllows = mc?.shouldAnimateForTab(_tabIndex) ?? true;
+    final shouldRun =
+        widget.continuous &&
+        _isAppResumed &&
+        !_disableAnimations &&
+        controllerAllows &&
+        (allowInTests || !_isWidgetTest);
+
+    if (shouldRun) {
+      _ticker ??= createTicker((elapsed) {
+        final rawUs = elapsed.inMicroseconds;
+        final deltaUs = rawUs >= _lastRawElapsedUs
+            ? rawUs - _lastRawElapsedUs
+            : 0;
+        _lastRawElapsedUs = rawUs;
+        _accumulatedActiveUs += deltaUs;
+        // Cap the sky loop to 30fps on low and mid tiers (33ms interval).
+        final tier = _motionController?.uiTier ?? PreviewUiTier.high;
+        final minMs = tier == PreviewUiTier.high ? 0 : 33;
+        final nowMs = _accumulatedActiveUs ~/ 1000;
+        if (minMs > 0 && nowMs - _lastTickMs < minMs) {
+          return;
+        }
+        _lastTickMs = nowMs;
+        _phaseNotifier.value =
+            ((_accumulatedActiveUs / 1000000.0) / _loopSeconds) % 1.0;
+      });
+      if (!_ticker!.isActive) {
+        _lastRawElapsedUs = 0;
+        _ticker!.start();
       }
-      return;
-    }
-    if (oldWidget.signal != widget.signal) {
-      _basePhase = (_basePhase + _ctrl.value * 0.25) % 1.0;
-      _ctrl.forward(from: 0.0);
+    } else {
+      _ticker?.stop();
     }
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _motionController?.removeListener(_syncTicker);
+    WidgetsBinding.instance.removeObserver(this);
+    _ticker?.dispose();
+    _phaseNotifier.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _ctrl,
-      builder: (context, _) {
-        if (_isRunningContinuous) {
-          return widget.builder(context, _ctrl.value);
-        }
-        final eased = Curves.easeOutCubic.transform(_ctrl.value);
-        final phase = (_basePhase + eased * 0.25) % 1.0;
-        return widget.builder(context, phase);
-      },
+    return RepaintBoundary(
+      child: ValueListenableBuilder<double>(
+        valueListenable: _phaseNotifier,
+        builder: (context, phase, _) => widget.builder(context, phase),
+      ),
     );
   }
 }
@@ -3783,28 +3885,30 @@ class VVSkyPreviewBanner extends StatelessWidget {
 
     return VVPreviewFrame(
       height: 160,
-      child: _VVReactiveMotion(
-        continuous: true,
-        signal: Object.hash(
-          selectedPhase,
-          active.horizonColor.toARGB32(),
-          active.zenithColor.toARGB32(),
-          active.sunColor.toARGB32(),
-          active.sunGlow,
-          active.sunGlare,
-          active.rayleigh,
-          haze,
-          fogColor.toARGB32(),
-          waterColor.toARGB32(),
-        ),
-        builder: (context, motion) => CustomPaint(
-          painter: _VVDetailedSkyScenePainter(
-            phase: active,
-            fogColor: fogColor,
-            waterColor: waterColor,
-            hazeScale: haze,
-            timeOfDay: active.timeOfDay,
-            motion: motion,
+      child: RepaintBoundary(
+        child: _VVReactiveMotion(
+          continuous: true,
+          signal: Object.hash(
+            selectedPhase,
+            active.horizonColor.toARGB32(),
+            active.zenithColor.toARGB32(),
+            active.sunColor.toARGB32(),
+            active.sunGlow,
+            active.sunGlare,
+            active.rayleigh,
+            haze,
+            fogColor.toARGB32(),
+            waterColor.toARGB32(),
+          ),
+          builder: (context, motion) => CustomPaint(
+            painter: _VVDetailedSkyScenePainter(
+              phase: active,
+              fogColor: fogColor,
+              waterColor: waterColor,
+              hazeScale: haze,
+              timeOfDay: active.timeOfDay,
+              motion: motion,
+            ),
           ),
         ),
       ),
@@ -5342,6 +5446,8 @@ class VVExportPreviewBanner extends StatelessWidget {
                   ? const Icon(Icons.image_outlined, color: Colors.white38)
                   : Image.memory(
                       packIconBytes,
+                      cacheWidth: 192,
+                      cacheHeight: 192,
                       fit: BoxFit.cover,
                       filterQuality: FilterQuality.none,
                     ),

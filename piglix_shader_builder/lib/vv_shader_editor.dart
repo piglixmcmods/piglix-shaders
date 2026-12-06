@@ -13,6 +13,7 @@ import 'package:uuid/uuid.dart';
 import 'io_stub.dart' if (dart.library.io) 'io_real.dart';
 import 'my_shaders_screen.dart';
 import 'piglix_logo_data.dart';
+import 'preview_motion_controller.dart';
 import 'shader_presets.dart';
 import 'vv_biomes.dart';
 import 'vv_config.dart';
@@ -62,6 +63,8 @@ class ShaderEditorScreen extends StatefulWidget {
   final VVShaderConfig? initialVVConfig;
   final String? migrationNotice;
   final int initialTabIndex;
+  final PreviewUiTier? previewUiTier;
+  final bool allowPreviewTickerInTests;
 
   const ShaderEditorScreen({
     super.key,
@@ -73,6 +76,8 @@ class ShaderEditorScreen extends StatefulWidget {
     this.initialVVConfig,
     this.migrationNotice,
     this.initialTabIndex = 0,
+    this.previewUiTier,
+    this.allowPreviewTickerInTests = false,
   });
 
   @override
@@ -80,9 +85,11 @@ class ShaderEditorScreen extends StatefulWidget {
 }
 
 class _ShaderEditorScreenState extends State<ShaderEditorScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final TabController _tabController;
-  late VVShaderConfig _config;
+  late final ValueNotifier<int> _tabIndexNotifier;
+  late final PreviewMotionController _motionController;
+  late final ValueNotifier<VVShaderConfig> _configNotifier;
   late VVShaderConfig _baselineConfig;
   final VVUndoHistory<VVShaderConfig> _undoHistory =
       VVUndoHistory<VVShaderConfig>();
@@ -91,14 +98,19 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
   Uint8List? _activeLogoBytes;
   List<int>? _generatedPackBytes;
   String? _generatedPackName;
-  bool _isGenerated = false;
+  final ValueNotifier<bool> _isGeneratedNotifier = ValueNotifier<bool>(false);
   bool _isCompiling = false;
   int _lastTabIndex = 0;
-  VVShaderConfig? _validatedForConfig;
-  ValidationReport? _cachedValidation;
+  late final ValueNotifier<ValidationReport> _validationNotifier;
+  final ValueNotifier<int> _discreteRevision = ValueNotifier<int>(0);
+  final ValueNotifier<int> _undoRevision = ValueNotifier<int>(0);
+  late final ValueNotifier<String> _packNameNotifier;
   Timer? _draftSaveTimer;
 
   static const Duration _draftDebounce = Duration(milliseconds: 650);
+
+  VVShaderConfig get _config => _configNotifier.value;
+  bool get _isGenerated => _isGeneratedNotifier.value;
 
   void _scheduleDraftSave() {
     if (_isCompiling) return;
@@ -114,32 +126,55 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
     });
   }
 
-  ValidationReport get _validationReport {
-    if (!identical(_validatedForConfig, _config) || _cachedValidation == null) {
-      _validatedForConfig = _config;
-      _cachedValidation = validateConfig(_config);
-    }
-    return _cachedValidation!;
+  ValidationReport get _validationReport => _validationNotifier.value;
+
+  void _refreshValidation([VVShaderConfig? target]) {
+    _validationNotifier.value = validateConfig(target ?? _config);
+  }
+
+  void _syncTabMotionState() {
+    if (!mounted) return;
+    final isSliding =
+        _tabController.indexIsChanging || _tabController.offset.abs() > 0.001;
+    _motionController.setTabAnimating(isSliding);
   }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final safeTabIndex = widget.initialTabIndex.clamp(
       0,
       kVVTabMetas.length - 1,
     );
     _lastTabIndex = safeTabIndex;
+    _tabIndexNotifier = ValueNotifier<int>(safeTabIndex);
+    _motionController = PreviewMotionController(
+      uiTier: widget.previewUiTier ?? PreviewUiTier.high,
+      initialTab: safeTabIndex,
+      allowInTests: widget.allowPreviewTickerInTests,
+    );
     _tabController = TabController(
       length: kVVTabMetas.length,
       vsync: this,
       initialIndex: safeTabIndex,
     );
+    _tabController.animation?.addListener(_syncTabMotionState);
     _tabController.addListener(() {
-      if (mounted && _tabController.index != _lastTabIndex) {
-        _lastTabIndex = _tabController.index;
-        setState(() {});
+      if (!mounted) return;
+      final nextIdx = _tabController.index;
+      _motionController.setActiveTab(nextIdx);
+      _syncTabMotionState();
+      if (nextIdx != _lastTabIndex) {
+        _lastTabIndex = nextIdx;
+        _tabIndexNotifier.value = nextIdx;
+        if (nextIdx == kVVTabMetas.length - 1 ||
+            !_tabController.indexIsChanging) {
+          _refreshValidation();
+        }
         _scheduleDraftSave();
+      } else if (!_tabController.indexIsChanging) {
+        _refreshValidation();
       }
     });
 
@@ -150,17 +185,23 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
         ? 'Piglix Shader'
         : widget.shaderName.trim();
 
+    final VVShaderConfig initialConfig;
     if (widget.initialVVConfig != null) {
-      _config = widget.initialVVConfig!.copyWith(packName: safeName);
+      initialConfig = widget.initialVVConfig!.copyWith(packName: safeName);
     } else if (widget.presetConfig != null) {
       final res = migrateFromShaderPreset(widget.presetConfig!);
-      _config = res.config.copyWith(packName: safeName);
+      initialConfig = res.config.copyWith(packName: safeName);
       noticeToShow ??= res.userNotice;
     } else {
-      _config = VVShaderConfig(packName: safeName);
+      initialConfig = VVShaderConfig(packName: safeName);
     }
 
-    _baselineConfig = _config;
+    _configNotifier = ValueNotifier<VVShaderConfig>(initialConfig);
+    _packNameNotifier = ValueNotifier<String>(initialConfig.packName);
+    _validationNotifier = ValueNotifier<ValidationReport>(
+      validateConfig(initialConfig),
+    );
+    _baselineConfig = initialConfig;
 
     if (noticeToShow != null && noticeToShow.isNotEmpty) {
       final msg = noticeToShow;
@@ -171,32 +212,64 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _motionController.setUiTier(
+      widget.previewUiTier ?? detectPreviewUiTier(context),
+    );
+    _motionController.setReduceMotion(
+      MediaQuery.maybeDisableAnimationsOf(context) ?? false,
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _motionController.setAppResumed(state == AppLifecycleState.resumed);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _tabController.animation?.removeListener(_syncTabMotionState);
     _draftSaveTimer?.cancel();
     _tabController.dispose();
+    _tabIndexNotifier.dispose();
+    _motionController.dispose();
+    _configNotifier.dispose();
+    _isGeneratedNotifier.dispose();
+    _validationNotifier.dispose();
+    _discreteRevision.dispose();
+    _undoRevision.dispose();
+    _packNameNotifier.dispose();
     super.dispose();
   }
 
   void _updateConfig(VVShaderConfig next, {bool recordUndo = true}) {
+    final prev = _config;
     if (!recordUndo) {
-      _dragStartSnapshot ??= _config;
-      setState(() {
-        _config = next;
-        _isGenerated = false;
-      });
+      _dragStartSnapshot ??= prev;
+      _configNotifier.value = next;
+      _isGeneratedNotifier.value = false;
+      if (next.packName != _packNameNotifier.value) {
+        _packNameNotifier.value = next.packName;
+      }
       _scheduleDraftSave();
       return;
     }
 
-    final snapshot = _dragStartSnapshot ?? _config;
+    final snapshot = _dragStartSnapshot ?? prev;
     _dragStartSnapshot = null;
-    if (snapshot != next) {
+    if (!EditorDraftStore.configsEqual(snapshot, next)) {
       _undoHistory.record(snapshot);
+      _undoRevision.value++;
     }
-    setState(() {
-      _config = next;
-      _isGenerated = false;
-    });
+    _configNotifier.value = next;
+    _isGeneratedNotifier.value = false;
+    if (next.packName != _packNameNotifier.value) {
+      _packNameNotifier.value = next.packName;
+    }
+    _refreshValidation(next);
+    _discreteRevision.value++;
     _scheduleDraftSave();
   }
 
@@ -204,10 +277,14 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
     _dragStartSnapshot = null;
     final prev = _undoHistory.undo(_config);
     if (prev == null) return;
-    setState(() {
-      _config = prev;
-      _isGenerated = false;
-    });
+    _configNotifier.value = prev;
+    _isGeneratedNotifier.value = false;
+    if (prev.packName != _packNameNotifier.value) {
+      _packNameNotifier.value = prev.packName;
+    }
+    _undoRevision.value++;
+    _refreshValidation(prev);
+    _discreteRevision.value++;
     _scheduleDraftSave();
   }
 
@@ -215,10 +292,14 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
     _dragStartSnapshot = null;
     final next = _undoHistory.redo(_config);
     if (next == null) return;
-    setState(() {
-      _config = next;
-      _isGenerated = false;
-    });
+    _configNotifier.value = next;
+    _isGeneratedNotifier.value = false;
+    if (next.packName != _packNameNotifier.value) {
+      _packNameNotifier.value = next.packName;
+    }
+    _undoRevision.value++;
+    _refreshValidation(next);
+    _discreteRevision.value++;
     _scheduleDraftSave();
   }
 
@@ -256,13 +337,19 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
     };
 
     _undoHistory.record(_config);
-    setState(() {
-      _config = next;
-      if (tabIdx == 8) {
+    _configNotifier.value = next;
+    _isGeneratedNotifier.value = false;
+    if (next.packName != _packNameNotifier.value) {
+      _packNameNotifier.value = next.packName;
+    }
+    _undoRevision.value++;
+    _refreshValidation(next);
+    _discreteRevision.value++;
+    if (tabIdx == 8) {
+      setState(() {
         _activeLogoBytes = widget.uploadedLogoBytes;
-      }
-      _isGenerated = false;
-    });
+      });
+    }
     _scheduleDraftSave();
     _snack('Reset ${kVVTabMetas[tabIdx].label} to defaults');
   }
@@ -312,8 +399,8 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
       if (!mounted) return;
       setState(() {
         _activeLogoBytes = normalized;
-        _isGenerated = false;
       });
+      _isGeneratedNotifier.value = false;
       _snack('Pack icon normalized to 1:1 PNG');
     } catch (e) {
       _snack('Could not load icon: $e', isError: true);
@@ -458,8 +545,8 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
         setState(() {
           _generatedPackBytes = result.bytes;
           _generatedPackName = safeFileName;
-          _isGenerated = true;
         });
+        _isGeneratedNotifier.value = true;
       }
 
       await Future.delayed(const Duration(milliseconds: 140));
@@ -574,7 +661,6 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
   @override
   Widget build(BuildContext context) {
     const accent = kVVPrimary;
-    final validation = _validationReport;
     final effectiveIcon =
         _activeLogoBytes ?? widget.uploadedLogoBytes ?? kPiglixLogoBytes;
 
@@ -664,6 +750,8 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                           ),
                           child: Image.memory(
                             effectiveIcon,
+                            cacheWidth: 96,
+                            cacheHeight: 96,
                             fit: BoxFit.cover,
                             filterQuality: FilterQuality.medium,
                           ),
@@ -696,16 +784,19 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                           child: Row(
                             children: [
                               Expanded(
-                                child: Text(
-                                  _config.packName,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.2,
+                                child: ValueListenableBuilder<String>(
+                                  valueListenable: _packNameNotifier,
+                                  builder: (_, name, _) => Text(
+                                    name,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.2,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               const SizedBox(width: 4),
@@ -725,34 +816,46 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
             ],
           ),
           actions: [
-            SizedBox(
-              width: 32,
-              height: 32,
-              child: IconButton(
-                key: const Key('vv_undo_btn'),
-                tooltip: 'Undo',
-                padding: EdgeInsets.zero,
-                icon: Icon(
-                  Icons.undo_rounded,
-                  color: _undoHistory.canUndo ? Colors.white : Colors.white24,
-                  size: 18,
-                ),
-                onPressed: _undoHistory.canUndo ? _undo : null,
-              ),
-            ),
-            SizedBox(
-              width: 32,
-              height: 32,
-              child: IconButton(
-                key: const Key('vv_redo_btn'),
-                tooltip: 'Redo',
-                padding: EdgeInsets.zero,
-                icon: Icon(
-                  Icons.redo_rounded,
-                  color: _undoHistory.canRedo ? Colors.white : Colors.white24,
-                  size: 18,
-                ),
-                onPressed: _undoHistory.canRedo ? _redo : null,
+            ValueListenableBuilder<int>(
+              valueListenable: _undoRevision,
+              builder: (_, _, _) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: IconButton(
+                      key: const Key('vv_undo_btn'),
+                      tooltip: 'Undo',
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        Icons.undo_rounded,
+                        color: _undoHistory.canUndo
+                            ? Colors.white
+                            : Colors.white24,
+                        size: 18,
+                      ),
+                      onPressed: _undoHistory.canUndo ? _undo : null,
+                    ),
+                  ),
+                  SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: IconButton(
+                      key: const Key('vv_redo_btn'),
+                      tooltip: 'Redo',
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        Icons.redo_rounded,
+                        color: _undoHistory.canRedo
+                            ? Colors.white
+                            : Colors.white24,
+                        size: 18,
+                      ),
+                      onPressed: _undoHistory.canRedo ? _redo : null,
+                    ),
+                  ),
+                ],
               ),
             ),
             SizedBox(
@@ -806,42 +909,48 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                   vertical: 5,
                 ),
                 labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                onTap: (idx) => setState(() => _tabController.animateTo(idx)),
+                onTap: (idx) => _tabController.animateTo(idx),
                 tabs: List.generate(kVVTabMetas.length, (idx) {
                   final meta = kVVTabMetas[idx];
-                  final isSel = _tabController.index == idx;
                   return Tab(
                     key: Key('vv_tab_$idx'),
                     height: 36,
-                    child: VVPixelBox(
-                      fillColor: isSel
-                          ? kVVPrimary.withValues(alpha: 0.22)
-                          : kVVCard,
-                      borderColor: isSel ? kVVPrimary : kVVBorder,
-                      borderWidth: isSel ? 1.6 : 1.1,
-                      step: 2.5,
-                      hasShadow: isSel,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: SizedBox(
-                        height: 34,
-                        child: Center(
-                          child: Text(
-                            meta.label,
-                            maxLines: 1,
-                            softWrap: false,
-                            style: TextStyle(
-                              color: isSel
-                                  ? Colors.white
-                                  : const Color(0xFFCBD5E1),
-                              fontSize: 12.5,
-                              fontWeight: isSel
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
-                              letterSpacing: 0.2,
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: _tabIndexNotifier,
+                      builder: (_, selectedIdx, _) {
+                        final isSel = selectedIdx == idx;
+                        return VVPixelBox(
+                          fillColor: isSel
+                              ? kVVPrimary.withValues(alpha: 0.22)
+                              : kVVCard,
+                          borderColor: isSel ? kVVPrimary : kVVBorder,
+                          borderWidth: isSel ? 1.6 : 1.1,
+                          step: 2.5,
+                          hasShadow: isSel,
+                          clipContents: false,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: SizedBox(
+                            height: 34,
+                            child: Center(
+                              child: Text(
+                                meta.label,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  color: isSel
+                                      ? Colors.white
+                                      : const Color(0xFFCBD5E1),
+                                  fontSize: 12.5,
+                                  fontWeight: isSel
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   );
                 }),
@@ -849,227 +958,357 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
             ),
           ),
         ),
-        body: TabBarView(
-          controller: _tabController,
-          children: [
-            VVSkyTimeTab(config: _config, onConfigChanged: _updateConfig),
-            VVLightShadowsTab(config: _config, onConfigChanged: _updateConfig),
-            VVFogAirTab(config: _config, onConfigChanged: _updateConfig),
-            VVWaterTab(config: _config, onConfigChanged: _updateConfig),
-            VVColorMoodTab(config: _config, onConfigChanged: _updateConfig),
-            VVBiomesTab(config: _config, onConfigChanged: _updateConfig),
-            VVSurfaceTab(config: _config, onConfigChanged: _updateConfig),
-            VVPerformanceTab(config: _config, onConfigChanged: _updateConfig),
-            VVExportTab(
-              config: _config,
-              onConfigChanged: _updateConfig,
-              packIconBytes: effectiveIcon,
-              onPickIcon: _pickEditorLogo,
-              validationReport: validation,
-              generatedPackBytes: _generatedPackBytes,
-              generatedPackName: _generatedPackName,
-              onExportPack: _generatePack,
-              onDownloadPack: _generatedPackBytes != null
-                  ? _downloadPack
-                  : null,
-              onOpenInMinecraft: _generatedPackBytes != null
-                  ? _openWithMinecraft
-                  : null,
-            ),
-          ],
+        body: PreviewMotionScope(
+          controller: _motionController,
+          child: TabBarView(
+            controller: _tabController,
+            children: [
+              PreviewMotionTabScope(
+                tabIndex: 0,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _discreteRevision,
+                  builder: (_, _, _) => VVSkyTimeTab(
+                    config: _config,
+                    configListenable: _configNotifier,
+                    onConfigChanged: _updateConfig,
+                  ),
+                ),
+              ),
+              PreviewMotionTabScope(
+                tabIndex: 1,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _discreteRevision,
+                  builder: (_, _, _) => VVLightShadowsTab(
+                    config: _config,
+                    configListenable: _configNotifier,
+                    onConfigChanged: _updateConfig,
+                  ),
+                ),
+              ),
+              PreviewMotionTabScope(
+                tabIndex: 2,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _discreteRevision,
+                  builder: (_, _, _) => VVFogAirTab(
+                    config: _config,
+                    configListenable: _configNotifier,
+                    onConfigChanged: _updateConfig,
+                  ),
+                ),
+              ),
+              PreviewMotionTabScope(
+                tabIndex: 3,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _discreteRevision,
+                  builder: (_, _, _) => VVWaterTab(
+                    config: _config,
+                    configListenable: _configNotifier,
+                    onConfigChanged: _updateConfig,
+                  ),
+                ),
+              ),
+              PreviewMotionTabScope(
+                tabIndex: 4,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _discreteRevision,
+                  builder: (_, _, _) => VVColorMoodTab(
+                    config: _config,
+                    configListenable: _configNotifier,
+                    onConfigChanged: _updateConfig,
+                  ),
+                ),
+              ),
+              PreviewMotionTabScope(
+                tabIndex: 5,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _discreteRevision,
+                  builder: (_, _, _) => VVBiomesTab(
+                    config: _config,
+                    configListenable: _configNotifier,
+                    onConfigChanged: _updateConfig,
+                  ),
+                ),
+              ),
+              PreviewMotionTabScope(
+                tabIndex: 6,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _discreteRevision,
+                  builder: (_, _, _) => VVSurfaceTab(
+                    config: _config,
+                    configListenable: _configNotifier,
+                    onConfigChanged: _updateConfig,
+                  ),
+                ),
+              ),
+              PreviewMotionTabScope(
+                tabIndex: 7,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _discreteRevision,
+                  builder: (_, _, _) => VVPerformanceTab(
+                    config: _config,
+                    configListenable: _configNotifier,
+                    onConfigChanged: _updateConfig,
+                  ),
+                ),
+              ),
+              PreviewMotionTabScope(
+                tabIndex: 8,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _discreteRevision,
+                  builder: (_, _, _) => VVExportTab(
+                    config: _config,
+                    configListenable: _configNotifier,
+                    onConfigChanged: _updateConfig,
+                    packIconBytes: effectiveIcon,
+                    onPickIcon: _pickEditorLogo,
+                    validationReport: _validationReport,
+                    validationListenable: _validationNotifier,
+                    generatedPackBytes: _generatedPackBytes,
+                    generatedPackName: _generatedPackName,
+                    onExportPack: _generatePack,
+                    onDownloadPack: _generatedPackBytes != null
+                        ? _downloadPack
+                        : null,
+                    onOpenInMinecraft: _generatedPackBytes != null
+                        ? _openWithMinecraft
+                        : null,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        bottomNavigationBar: _buildBottomBar(accent, validation),
+        bottomNavigationBar: _buildBottomBar(accent),
       ),
     );
   }
 
-  Widget _buildBottomBar(Color accent, ValidationReport validation) {
-    final isFirstTab = _tabController.index == 0;
-    final isLastTab = _tabController.index == kVVTabMetas.length - 1;
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: kVVSurface,
-        border: Border(top: BorderSide(color: kVVBorder)),
-      ),
-      padding: EdgeInsets.only(
-        left: 14,
-        right: 14,
-        top: 10,
-        bottom: 10 + MediaQuery.of(context).padding.bottom,
-      ),
-      child: (_isGenerated && _generatedPackBytes != null)
-          ? Row(
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    onTap: _openWithMinecraft,
-                    behavior: HitTestBehavior.opaque,
-                    child: VVPixelBox(
-                      fillColor: const Color(0xFF22C55E),
-                      borderColor: const Color(0xFF86EFAC),
-                      borderWidth: 1.5,
-                      step: 3.0,
-                      hasShadow: true,
-                      child: const SizedBox(
-                        height: 48,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.play_arrow_rounded, color: Colors.black),
-                            SizedBox(width: 6),
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  'OPEN WITH MINECRAFT',
-                                  style: TextStyle(
-                                    color: Colors.black,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.6,
-                                  ),
+  Widget _buildBottomBar(Color accent) {
+    return ValueListenableBuilder<int>(
+      valueListenable: _tabIndexNotifier,
+      builder: (context, tabIdx, _) {
+        final isFirstTab = tabIdx == 0;
+        final isLastTab = tabIdx == kVVTabMetas.length - 1;
+        return ValueListenableBuilder<bool>(
+          valueListenable: _isGeneratedNotifier,
+          builder: (context, isGenerated, _) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: kVVSurface,
+                border: Border(top: BorderSide(color: kVVBorder)),
+              ),
+              padding: EdgeInsets.only(
+                left: 14,
+                right: 14,
+                top: 10,
+                bottom: 10 + MediaQuery.of(context).padding.bottom,
+              ),
+              child: (isGenerated && _generatedPackBytes != null)
+                  ? Row(
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: _openWithMinecraft,
+                            behavior: HitTestBehavior.opaque,
+                            child: VVPixelBox(
+                              fillColor: const Color(0xFF22C55E),
+                              borderColor: const Color(0xFF86EFAC),
+                              borderWidth: 1.5,
+                              step: 3.0,
+                              hasShadow: true,
+                              child: const SizedBox(
+                                height: 48,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.play_arrow_rounded,
+                                      color: Colors.black,
+                                    ),
+                                    SizedBox(width: 6),
+                                    Flexible(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          'OPEN WITH MINECRAFT',
+                                          style: TextStyle(
+                                            color: Colors.black,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 0.6,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: 'Download .mcpack',
+                          child: GestureDetector(
+                            onTap: _downloadPack,
+                            behavior: HitTestBehavior.opaque,
+                            child: VVPixelBox(
+                              fillColor: kVVCard,
+                              borderColor: accent,
+                              borderWidth: 1.4,
+                              step: 2.5,
+                              hasShadow: false,
+                              child: SizedBox(
+                                height: 48,
+                                width: 48,
+                                child: Icon(
+                                  Icons.download_rounded,
+                                  color: accent,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: 'Share .mcpack',
+                          child: GestureDetector(
+                            onTap: _sharePack,
+                            behavior: HitTestBehavior.opaque,
+                            child: VVPixelBox(
+                              fillColor: kVVCard,
+                              borderColor: accent,
+                              borderWidth: 1.4,
+                              step: 2.5,
+                              hasShadow: false,
+                              child: SizedBox(
+                                height: 48,
+                                width: 48,
+                                child: Icon(Icons.share_rounded, color: accent),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        if (!isFirstTab) ...[
+                          GestureDetector(
+                            onTap: () => _tabController.animateTo(
+                              _tabController.index - 1,
+                            ),
+                            behavior: HitTestBehavior.opaque,
+                            child: VVPixelBox(
+                              fillColor: kVVCard,
+                              borderColor: kVVBorder,
+                              borderWidth: 1.4,
+                              step: 2.5,
+                              hasShadow: false,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              child: const SizedBox(
+                                height: 46,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.arrow_back_rounded,
+                                      size: 16,
+                                      color: Colors.white70,
+                                    ),
+                                    SizedBox(width: 6),
+                                    Text(
+                                      'Back',
+                                      style: TextStyle(
+                                        color: Colors.white70,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        Expanded(
+                          child: isLastTab
+                              ? ValueListenableBuilder<ValidationReport>(
+                                  valueListenable: _validationNotifier,
+                                  builder: (_, validation, _) =>
+                                      _buildBottomForwardButton(
+                                        accent: accent,
+                                        isLastTab: true,
+                                        canExport: validation.isValid,
+                                      ),
+                                )
+                              : _buildBottomForwardButton(
+                                  accent: accent,
+                                  isLastTab: false,
+                                  canExport: true,
+                                ),
+                        ),
+                      ],
                     ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Tooltip(
-                  message: 'Download .mcpack',
-                  child: GestureDetector(
-                    onTap: _downloadPack,
-                    behavior: HitTestBehavior.opaque,
-                    child: VVPixelBox(
-                      fillColor: kVVCard,
-                      borderColor: accent,
-                      borderWidth: 1.4,
-                      step: 2.5,
-                      hasShadow: false,
-                      child: SizedBox(
-                        height: 48,
-                        width: 48,
-                        child: Icon(Icons.download_rounded, color: accent),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Tooltip(
-                  message: 'Share .mcpack',
-                  child: GestureDetector(
-                    onTap: _sharePack,
-                    behavior: HitTestBehavior.opaque,
-                    child: VVPixelBox(
-                      fillColor: kVVCard,
-                      borderColor: accent,
-                      borderWidth: 1.4,
-                      step: 2.5,
-                      hasShadow: false,
-                      child: SizedBox(
-                        height: 48,
-                        width: 48,
-                        child: Icon(Icons.share_rounded, color: accent),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : Row(
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildBottomForwardButton({
+    required Color accent,
+    required bool isLastTab,
+    required bool canExport,
+  }) {
+    final active = !isLastTab || canExport;
+    return GestureDetector(
+      onTap: isLastTab
+          ? (canExport ? _generatePack : null)
+          : () => _tabController.animateTo(_tabController.index + 1),
+      behavior: HitTestBehavior.opaque,
+      child: VVPixelBox(
+        fillColor: active ? accent : Colors.white12,
+        borderColor: active ? const Color(0xFF86EFAC) : kVVBorder,
+        borderWidth: 1.5,
+        step: 3.0,
+        hasShadow: active,
+        clipContents: false,
+        child: SizedBox(
+          height: 46,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (!isFirstTab) ...[
-                  GestureDetector(
-                    onTap: () => setState(() {
-                      _tabController.animateTo(_tabController.index - 1);
-                    }),
-                    behavior: HitTestBehavior.opaque,
-                    child: VVPixelBox(
-                      fillColor: kVVCard,
-                      borderColor: kVVBorder,
-                      borderWidth: 1.4,
-                      step: 2.5,
-                      hasShadow: false,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: const SizedBox(
-                        height: 46,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.arrow_back_rounded,
-                              size: 16,
-                              color: Colors.white70,
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              'Back',
-                              style: TextStyle(
-                                color: Colors.white70,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  child: GestureDetector(
-                    onTap: isLastTab
-                        ? (validation.isValid ? _generatePack : null)
-                        : () => setState(() {
-                            _tabController.animateTo(_tabController.index + 1);
-                          }),
-                    behavior: HitTestBehavior.opaque,
-                    child: VVPixelBox(
-                      fillColor: (!isLastTab || validation.isValid)
-                          ? accent
-                          : Colors.white12,
-                      borderColor: (!isLastTab || validation.isValid)
-                          ? const Color(0xFF86EFAC)
-                          : kVVBorder,
-                      borderWidth: 1.5,
-                      step: 3.0,
-                      hasShadow: !isLastTab || validation.isValid,
-                      child: SizedBox(
-                        height: 46,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              isLastTab
-                                  ? Icons.auto_awesome_rounded
-                                  : Icons.arrow_forward_rounded,
-                              size: 18,
-                              color: (!isLastTab || validation.isValid)
-                                  ? Colors.black
-                                  : Colors.white38,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              isLastTab ? 'GENERATE .MCPACK' : 'NEXT TAB',
-                              style: TextStyle(
-                                color: (!isLastTab || validation.isValid)
-                                    ? Colors.black
-                                    : Colors.white38,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ],
-                        ),
+                Icon(
+                  isLastTab
+                      ? Icons.auto_awesome_rounded
+                      : Icons.arrow_forward_rounded,
+                  size: 18,
+                  color: active ? Colors.black : Colors.white38,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      isLastTab ? 'GENERATE .MCPACK' : 'NEXT TAB',
+                      style: TextStyle(
+                        color: active ? Colors.black : Colors.white38,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
                       ),
                     ),
                   ),
                 ),
               ],
             ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1791,6 +2030,8 @@ class _DiscardEditsDialog extends StatelessWidget {
                               ),
                               child: Image.memory(
                                 packIconBytes,
+                                cacheWidth: 96,
+                                cacheHeight: 96,
                                 fit: BoxFit.cover,
                                 filterQuality: FilterQuality.medium,
                               ),

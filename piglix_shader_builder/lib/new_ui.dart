@@ -582,7 +582,7 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final avail = constraints.maxHeight;
-                      const baseContentHeight = 605.0;
+                      const baseContentHeight = 580.0;
                       final textScale = MediaQuery.textScalerOf(
                         context,
                       ).scale(1.0);
@@ -617,16 +617,6 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
                                   const SizedBox(height: 16),
                                   _buildUploadCards(palette),
                                   const SizedBox(height: 10),
-                                  Text(
-                                    'Not an official Minecraft product. Not affiliated with Mojang or Microsoft.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: palette.textSecondary,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
                                 ],
                               ),
                             ),

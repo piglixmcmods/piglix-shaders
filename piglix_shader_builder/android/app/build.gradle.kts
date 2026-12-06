@@ -57,12 +57,18 @@ android {
 
     buildTypes {
         release {
-            if (!hasReleaseSigning) {
-                throw GradleException(
-                    "Release signing config is missing. Set ANDROID_KEYSTORE_PATH/ALIAS/PASSWORD env vars or android/key.properties."
-                )
+            val isReleaseTaskRequested = gradle.startParameter.taskNames.any {
+                it.contains("release", ignoreCase = true)
             }
-            signingConfig = signingConfigs.getByName("release")
+            if (!hasReleaseSigning) {
+                if (isReleaseTaskRequested) {
+                    throw GradleException(
+                        "Release signing config is missing. Set ANDROID_KEYSTORE_PATH/ALIAS/PASSWORD env vars or android/key.properties."
+                    )
+                }
+            } else {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

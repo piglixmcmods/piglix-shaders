@@ -163,13 +163,6 @@ void main() {
       await tester.pumpWidget(const PiglixProApp());
       await tester.pump();
 
-      expect(
-        find.text(
-          'Not an official Minecraft product. Not affiliated with Mojang or Microsoft.',
-        ),
-        findsOneWidget,
-      );
-
       await tester.tap(find.text('MY SHADERS'));
       await tester.pumpAndSettle();
       expect(find.byType(MyShadersScreen), findsOneWidget);

@@ -134,8 +134,10 @@ void main() {
           'Pack Identity',
         ];
 
+        expect(find.byType(VVTabMiniArt), findsNothing);
         for (var i = 0; i < 9; i++) {
           expect(find.byKey(Key('vv_tab_$i')), findsOneWidget);
+          expect(find.text(kVVTabMetas[i].label), findsOneWidget);
         }
 
         for (var i = 0; i < expectedSectionTitles.length; i++) {
@@ -298,9 +300,8 @@ void main() {
     );
 
     testWidgets(
-      'Export tab renders Validation Report and Pack Identity cleanly',
+      'Export tab renders Pack Identity cleanly without Validation Report section',
       (WidgetTester tester) async {
-        // With <= 20 point-light blocks, Validation Report shows all checks passed.
         const cleanCfg = VVShaderConfig(
           lighting: LightingConfig(
             torches: BlockLightGroup(
@@ -320,15 +321,15 @@ void main() {
         await pumpEditor(tester, initialVVConfig: cleanCfg);
         await selectTab(tester, 8); // Export tab
 
-        expect(find.text('Validation Report'), findsOneWidget);
-        expect(
-          find.text('All schema, biome, and pack-wide checks passed!'),
-          findsOneWidget,
-        );
+        expect(find.text('Validation Report'), findsNothing);
 
         final identityCard = find.text('Pack Identity');
         await tester.ensureVisible(identityCard);
         expect(identityCard, findsOneWidget);
+
+        final activateCard = find.text('How to Activate in Minecraft');
+        await tester.ensureVisible(activateCard);
+        expect(activateCard, findsOneWidget);
       },
     );
 
@@ -411,7 +412,7 @@ void main() {
     );
 
     testWidgets(
-      'VVMinecraftGuideModal renders Green Theme with 5 horizontal steps & official screenshot slot',
+      'VVMinecraftGuideModal renders clean Obsidian & Emerald layout with 5 steps & no decorative clutter',
       (WidgetTester tester) async {
         await pumpEditor(tester);
 
@@ -421,35 +422,33 @@ void main() {
         await tester.tap(helpBtn);
         await tester.pumpAndSettle();
 
-        // Verify Green Theme Header & Guide
-        expect(find.text('MINECRAFT SHADER GUIDE'), findsOneWidget);
-        expect(find.text('1. GENERATE'), findsOneWidget);
-        expect(find.text('2. WHAT YOU GET'), findsOneWidget);
-        expect(find.text('3. IMPORT'), findsOneWidget);
-        expect(find.text('4. ACTIVATE'), findsOneWidget);
-        expect(find.text('5. PLAY'), findsOneWidget);
+        // Verify clean heading & 5 horizontal step tabs without decorative badges
+        expect(find.text('Minecraft Shader Guide'), findsOneWidget);
+        expect(find.text('1. Generate'), findsOneWidget);
+        expect(find.text('2. What You Get'), findsOneWidget);
+        expect(find.text('3. Import'), findsOneWidget);
+        expect(find.text('4. Activate'), findsOneWidget);
+        expect(find.text('5. Play'), findsOneWidget);
+        expect(find.text('OFFICIAL SCREENSHOT'), findsNothing);
 
-        // Verify official screenshot slot
-        expect(find.text('OFFICIAL SCREENSHOT'), findsOneWidget);
-
-        // Tap NEXT STEP > to advance to Step 2
-        await tester.tap(find.text('NEXT STEP >'));
+        // Tap Next to advance to Step 2
+        await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
         expect(find.text('STEP 02'), findsOneWidget);
-        expect(find.text('PREV'), findsOneWidget);
+        expect(find.text('Prev'), findsOneWidget);
 
-        // Tap direct tab "5. PLAY" after ensuring it is visible in the horizontal scroll view
-        final playTab = find.text('5. PLAY');
+        // Tap direct tab "5. Play" after ensuring it is visible in the horizontal scroll view
+        final playTab = find.text('5. Play');
         await tester.ensureVisible(playTab);
         await tester.tap(playTab);
         await tester.pumpAndSettle();
         expect(find.text('STEP 05'), findsOneWidget);
-        expect(find.text('READY TO PLAY ✓'), findsOneWidget);
+        expect(find.text('Done'), findsOneWidget);
 
-        // Tap READY TO PLAY ✓ to dismiss modal
-        await tester.tap(find.text('READY TO PLAY ✓'));
+        // Tap Done to dismiss modal
+        await tester.tap(find.text('Done'));
         await tester.pumpAndSettle();
-        expect(find.text('MINECRAFT SHADER GUIDE'), findsNothing);
+        expect(find.text('Minecraft Shader Guide'), findsNothing);
       },
     );
   });

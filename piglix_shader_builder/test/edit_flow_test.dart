@@ -216,8 +216,10 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        // Verify the Discard Edits dialog is shown with both options
+        // Verify the Discard Edits dialog is shown with pack chip & both options
         expect(find.text('Discard Edits?'), findsOneWidget);
+        expect(find.text('Unsaved shader changes'), findsOneWidget);
+        expect(find.text('UNSAVED'), findsOneWidget);
         expect(find.text('Keep Editing'), findsOneWidget);
         expect(find.text('Discard'), findsOneWidget);
 
@@ -270,8 +272,8 @@ void main() {
         // 1. Heading in Mojang font exists
         expect(find.text('BUILDING SHADER PACK'), findsOneWidget);
 
-        // 2. Minecraft Tip exists
-        expect(find.text('MINECRAFT TIP'), findsOneWidget);
+        // 2. Tip box removed for focused Creeper mosaic + bar layout
+        expect(find.text('MINECRAFT TIP'), findsNothing);
 
         // 3. Custom paints for 3D block and XP bar exist
         expect(find.byType(CustomPaint), findsWidgets);

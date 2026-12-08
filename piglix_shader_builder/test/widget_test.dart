@@ -412,7 +412,7 @@ void main() {
     );
 
     testWidgets(
-      'VVMinecraftGuideModal renders clean Obsidian & Emerald layout with 5 steps & no decorative clutter',
+      'VVMinecraftGuideModal renders clean Obsidian & Emerald layout with 6 steps & no decorative clutter',
       (WidgetTester tester) async {
         await pumpEditor(tester);
 
@@ -422,43 +422,87 @@ void main() {
         await tester.tap(helpBtn);
         await tester.pumpAndSettle();
 
-        // Verify clean heading & 5 horizontal step tabs without decorative badges
+        // Verify clean heading & 6 horizontal step tabs without decorative badges
         expect(find.text('Minecraft Shader Guide'), findsOneWidget);
         expect(find.text('1. Generate'), findsOneWidget);
-        expect(find.text('2. What You Get'), findsOneWidget);
-        expect(find.text('3. Import'), findsOneWidget);
+        expect(find.text('2. Open MCPE'), findsOneWidget);
+        expect(find.text('3. Auto Import'), findsOneWidget);
         expect(find.text('4. Activate'), findsOneWidget);
-        expect(find.text('5. Play'), findsOneWidget);
+        expect(find.text('5. Vibrant Visuals'), findsOneWidget);
+        expect(find.text('6. Play'), findsOneWidget);
         expect(find.text('OFFICIAL SCREENSHOT'), findsNothing);
 
-        // Tap Next repeatedly -> Step 5 tab auto-scrolls visibly inside dialog bounds
-        for (var i = 0; i < 4; i++) {
+        // Tap Next repeatedly -> Step 6 tab auto-scrolls visibly inside dialog bounds
+        for (var i = 0; i < 5; i++) {
           await tester.tap(find.text('Next'));
           await tester.pumpAndSettle();
         }
-        expect(find.text('STEP 05'), findsOneWidget);
+        expect(find.text('STEP 06'), findsOneWidget);
+        expect(find.text('Play with Realistic Shaders'), findsOneWidget);
         expect(find.text('Done'), findsOneWidget);
         final dialogRect = tester.getRect(find.byType(Dialog));
-        final playTabRect = tester.getRect(find.text('5. Play'));
+        final playTabRect = tester.getRect(find.text('6. Play'));
         expect(playTabRect.left, greaterThanOrEqualTo(dialogRect.left));
         expect(playTabRect.right, lessThanOrEqualTo(dialogRect.right));
 
         // Tap Prev back to Step 1 -> 1. Generate auto-scrolls back inside dialog bounds
-        for (var i = 0; i < 4; i++) {
+        for (var i = 0; i < 5; i++) {
           await tester.tap(find.text('Prev'));
           await tester.pumpAndSettle();
         }
+        bool matchesGuideAsset(Widget w, String assetName) {
+          if (w is! Image) return false;
+          final provider = w.image is ResizeImage
+              ? (w.image as ResizeImage).imageProvider
+              : w.image;
+          return provider is AssetImage && provider.assetName == assetName;
+        }
+
+        // Verify Step 1 uses shader-generator.png
         expect(find.text('STEP 01'), findsOneWidget);
+        expect(find.text('Generate Shader'), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (w) => matchesGuideAsset(w, 'assets/guide/shader-generator.png'),
+          ),
+          findsOneWidget,
+        );
         final genTabRect = tester.getRect(find.text('1. Generate'));
         expect(genTabRect.left, greaterThanOrEqualTo(dialogRect.left));
         expect(genTabRect.right, lessThanOrEqualTo(dialogRect.right));
 
-        // Tap direct tab "5. Play" (after ensuring reachable) then Done to dismiss modal
-        final playTab = find.text('5. Play');
+        // Tap Step 2 -> verify Open in Minecraft PE asset & content
+        await tester.tap(find.text('2. Open MCPE'));
+        await tester.pumpAndSettle();
+        expect(find.text('STEP 02'), findsOneWidget);
+        expect(find.text('Open in Minecraft PE'), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (w) => matchesGuideAsset(w, 'assets/guide/open-minecraft.png'),
+          ),
+          findsOneWidget,
+        );
+
+        // Tap direct tab "6. Play" (after ensuring reachable) -> verify gameplay.png
+        final playTab = find.text('6. Play');
         await tester.ensureVisible(playTab);
         await tester.tap(playTab);
         await tester.pumpAndSettle();
-        expect(find.text('STEP 05'), findsOneWidget);
+        expect(find.text('STEP 06'), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (w) => matchesGuideAsset(w, 'assets/guide/gameplay.png'),
+          ),
+          findsOneWidget,
+        );
+
+        // Tap guide screenshot -> verify fullscreen viewer opens with InteractiveViewer & closes cleanly
+        await tester.tap(find.byKey(const Key('vv_guide_img_gameplay.png')));
+        await tester.pumpAndSettle();
+        expect(find.byType(InteractiveViewer), findsOneWidget);
+        await tester.tap(find.byKey(const Key('vv_guide_fullscreen_close')));
+        await tester.pumpAndSettle();
+        expect(find.byType(InteractiveViewer), findsNothing);
 
         // Tap Done to dismiss modal
         await tester.tap(find.text('Done'));

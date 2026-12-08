@@ -8,7 +8,7 @@ import 'theme_controller.dart';
 import 'my_shaders_screen.dart';
 import 'analytics_service.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Centralized Framework Error Handling (Prevents uncaught runtime crashes)
@@ -67,6 +67,12 @@ void main() async {
     );
   };
 
+  // Render the home screen immediately without blocking on I/O, Firebase, or orientation locks.
+  runApp(const PiglixProApp());
+  unawaited(_initStartupServices());
+}
+
+Future<void> _initStartupServices() async {
   if (!kIsWeb) {
     try {
       final view = PlatformDispatcher.instance.views.firstOrNull;
@@ -74,25 +80,19 @@ void main() async {
           ? 0.0
           : view.physicalSize.shortestSide / view.devicePixelRatio;
       if (shortestSide > 0 && shortestSide < 600) {
-        await SystemChrome.setPreferredOrientations([
-          DeviceOrientation.portraitUp,
-          DeviceOrientation.portraitDown,
-        ]);
+        unawaited(
+          SystemChrome.setPreferredOrientations([
+            DeviceOrientation.portraitUp,
+            DeviceOrientation.portraitDown,
+          ]),
+        );
       }
     } catch (_) {}
   }
 
-  await AppThemeController.init();
-  await AnalyticsService.init();
-
-  if (kIsWeb) {
-    // On web, initialize UserShaderStore asynchronously without blocking the first frame render
-    unawaited(UserShaderStore.init());
-  } else {
-    await UserShaderStore.init();
-  }
-
-  runApp(const PiglixProApp());
+  unawaited(AppThemeController.init());
+  unawaited(AnalyticsService.init());
+  unawaited(UserShaderStore.init());
 }
 
 class PiglixProApp extends StatelessWidget {

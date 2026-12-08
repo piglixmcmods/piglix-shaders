@@ -7,21 +7,26 @@ import 'vv_tab_previews.dart';
 /// Official Screenshot Asset Registry.
 /// Defaults to authentic in-game Minecraft and Piglix Builder screenshots.
 class OfficialGuideScreenshots {
-  static String? step1Generate = 'assets/guide/step1_generate.webp';
-  static String? step2WhatYouGet = 'assets/guide/step2_what_you_get.webp';
+  static String? step1Generate = 'assets/guide/shader-generator.png';
+  static String? step2OpenMcpe = 'assets/guide/open-minecraft.png';
   static String? step3Import = 'assets/guide/step3_import.webp';
   static String? step4Activate = 'assets/guide/step4_activate.webp';
-  static String? step5Play = 'assets/guide/step5_play.webp';
+  static String? step5VibrantVisuals = 'assets/guide/step5_play.webp';
+  static String? step6Play = 'assets/guide/gameplay.png';
 
   // Backwards compatibility aliases
+  static String? get step2WhatYouGet => step6Play;
+  static set step2WhatYouGet(String? v) => step6Play = v;
   static String? get step1Import => step3Import;
   static set step1Import(String? v) => step3Import = v;
   static String? get step2GlobalResources => step4Activate;
   static set step2GlobalResources(String? v) => step4Activate = v;
-  static String? get step3VideoSettings => step5Play;
-  static set step3VideoSettings(String? v) => step5Play = v;
-  static String? get step4InGameWorld => step5Play;
-  static set step4InGameWorld(String? v) => step5Play = v;
+  static String? get step3VideoSettings => step5VibrantVisuals;
+  static set step3VideoSettings(String? v) => step5VibrantVisuals = v;
+  static String? get step4InGameWorld => step6Play;
+  static set step4InGameWorld(String? v) => step6Play = v;
+  static String? get step5Play => step5VibrantVisuals;
+  static set step5Play(String? v) => step5VibrantVisuals = v;
 }
 
 /// Helper to display the unified Minecraft In-Game Guide Modal from ANY `?` button.
@@ -51,6 +56,7 @@ class _GuideStep {
   final String title;
   final List<String> points;
   final String fileName;
+  final bool isPortrait;
   final String? Function() getAsset;
 
   const _GuideStep({
@@ -59,6 +65,7 @@ class _GuideStep {
     required this.title,
     required this.points,
     required this.fileName,
+    this.isPortrait = false,
     required this.getAsset,
   });
 }
@@ -67,32 +74,34 @@ final List<_GuideStep> _kGuideSteps = [
   _GuideStep(
     num: '01',
     tabLabel: 'Generate',
-    title: 'Customize & Export Pack',
+    title: 'Generate Shader',
     points: [
-      'Adjust sky, lighting, fog, and water settings across the editor tabs.',
+      'Customize sky, lighting, water, and colors across the editor tabs.',
       'Open Export and tap Generate .mcpack to build your shader pack.',
     ],
-    fileName: 'step1_generate.webp',
+    fileName: 'shader-generator.png',
+    isPortrait: true,
     getAsset: () => OfficialGuideScreenshots.step1Generate,
   ),
   _GuideStep(
     num: '02',
-    tabLabel: 'What You Get',
-    title: 'Bedrock Vibrant Visuals Shaders',
+    tabLabel: 'Open MCPE',
+    title: 'Open in Minecraft PE',
     points: [
-      'Atmospheric sky scattering, sun/moon bloom, and volumetric mist.',
-      'Real-time water reflections, wave caustics, and ACES color grading.',
+      'Tap Open with Minecraft right after export or from My Shaders.',
+      'Or open your saved .mcpack file in Files and select Minecraft.',
     ],
-    fileName: 'step2_what_you_get.webp',
-    getAsset: () => OfficialGuideScreenshots.step2WhatYouGet,
+    fileName: 'open-minecraft.png',
+    isPortrait: true,
+    getAsset: () => OfficialGuideScreenshots.step2OpenMcpe,
   ),
   _GuideStep(
     num: '03',
-    tabLabel: 'Import',
-    title: 'Import into Minecraft',
+    tabLabel: 'Auto Import',
+    title: 'Auto Import Shader',
     points: [
-      'Tap Open with Minecraft or select your saved .mcpack file.',
-      'Wait for "Import started" followed by "Successfully imported".',
+      'Minecraft opens automatically and starts importing your shader pack.',
+      'Wait for "Import Started..." followed by "Successfully imported".',
     ],
     fileName: 'step3_import.webp',
     getAsset: () => OfficialGuideScreenshots.step3Import,
@@ -100,24 +109,35 @@ final List<_GuideStep> _kGuideSteps = [
   _GuideStep(
     num: '04',
     tabLabel: 'Activate',
-    title: 'Enable in Global Resources',
+    title: 'Activate in Global Resources',
     points: [
       'Go to Settings -> Global Resources -> My Packs in Minecraft.',
-      'Select your pack, tap Activate, and keep it at the top of Active.',
+      'Select your shader pack, tap Activate, and keep it at the top of Active.',
     ],
     fileName: 'step4_activate.webp',
     getAsset: () => OfficialGuideScreenshots.step4Activate,
   ),
   _GuideStep(
     num: '05',
-    tabLabel: 'Play',
-    title: 'Enable Vibrant Visuals & Play',
+    tabLabel: 'Vibrant Visuals',
+    title: 'Enable Vibrant Visuals',
     points: [
-      'Go to Settings -> Video and set Graphics Mode to Vibrant Visuals.',
-      'Set Brightness near 50% and load any world to see your shader.',
+      'Open Settings -> Video and scroll down to Graphics Mode.',
+      'Set Graphics Mode to Vibrant Visuals and adjust Brightness near 50%.',
     ],
     fileName: 'step5_play.webp',
-    getAsset: () => OfficialGuideScreenshots.step5Play,
+    getAsset: () => OfficialGuideScreenshots.step5VibrantVisuals,
+  ),
+  _GuideStep(
+    num: '06',
+    tabLabel: 'Play',
+    title: 'Play with Realistic Shaders',
+    points: [
+      'Create or load any world in Minecraft Bedrock Edition.',
+      'Enjoy realistic sunlight rays, water reflections, fog, and shadows.',
+    ],
+    fileName: 'gameplay.png',
+    getAsset: () => OfficialGuideScreenshots.step6Play,
   ),
 ];
 
@@ -423,10 +443,12 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
           ),
           const SizedBox(height: 12),
 
-          // Clean Framed Screenshot
+          // Clean Framed Screenshot (tap to expand full screen)
           _buildScreenshotFrame(
+            title: step.title,
             fileName: step.fileName,
             assetPath: step.getAsset(),
+            isPortrait: step.isPortrait,
           ),
           const SizedBox(height: 12),
 
@@ -475,40 +497,188 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
     );
   }
 
-  Widget _buildScreenshotFrame({required String fileName, String? assetPath}) {
-    final effectivePath = assetPath ?? 'assets/guide/$fileName';
-    final hasAsset = effectivePath.trim().isNotEmpty;
+  Widget _buildScreenshotFrame({
+    required String title,
+    required String fileName,
+    String? assetPath,
+    bool isPortrait = false,
+  }) {
+    final effectivePath = assetPath?.trim();
+    final hasAsset = effectivePath != null && effectivePath.isNotEmpty;
+    final screenH = MediaQuery.of(context).size.height;
+    final frameHeight = isPortrait
+        ? (screenH * 0.35).clamp(220.0, 296.0)
+        : (screenH * 0.23).clamp(164.0, 204.0);
+    final decodeWidth = isPortrait ? 640 : 960;
 
-    return VVPixelBox(
-      fillColor: kVVBackground,
-      borderColor: kVVBorder,
-      borderWidth: 1.4,
-      step: 3.0,
-      hasShadow: true,
-      child: SizedBox(
-        width: double.infinity,
-        height: 176,
-        child: hasAsset
-            ? Image.asset(
-                effectivePath,
-                fit: BoxFit.cover,
-                cacheWidth: 960,
-                errorBuilder: (context, error, stackTrace) {
-                  if (!kIsWeb) return _buildEmptySlotContent(fileName);
-                  final webPng = fileName.replaceAll('.webp', '.png');
-                  return Image.network(
-                    'public/guide/$webPng',
-                    fit: BoxFit.cover,
-                    errorBuilder: (c, e, s) => Image.network(
-                      'guide/$webPng',
-                      fit: BoxFit.cover,
-                      errorBuilder: (c2, e2, s2) =>
-                          _buildEmptySlotContent(fileName),
+    return Tooltip(
+      message: 'Tap to view full screen',
+      child: MouseRegion(
+        cursor: hasAsset ? SystemMouseCursors.click : MouseCursor.defer,
+        child: GestureDetector(
+          key: Key('vv_guide_img_$fileName'),
+          onTap: hasAsset
+              ? () => _openFullscreenImage(
+                  title: title,
+                  fileName: fileName,
+                  assetPath: effectivePath,
+                )
+              : null,
+          behavior: HitTestBehavior.opaque,
+          child: VVPixelBox(
+            fillColor: kVVBackground,
+            borderColor: kVVBorder,
+            borderWidth: 1.4,
+            step: 3.0,
+            hasShadow: true,
+            padding: const EdgeInsets.all(4),
+            child: SizedBox(
+              width: double.infinity,
+              height: frameHeight,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  hasAsset
+                      ? _buildGuideImage(
+                          fileName: fileName,
+                          assetPath: effectivePath,
+                          fit: BoxFit.contain,
+                          cacheWidth: decodeWidth,
+                        )
+                      : _buildEmptySlotContent(fileName),
+                  if (hasAsset)
+                    Positioned(
+                      right: 6,
+                      bottom: 6,
+                      child: IgnorePointer(
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: kVVBackground.withValues(alpha: 0.82),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: kVVBorder.withValues(alpha: 0.9),
+                              width: 1,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.open_in_full_rounded,
+                            color: kVVPrimary,
+                            size: 14,
+                          ),
+                        ),
+                      ),
                     ),
-                  );
-                },
-              )
-            : _buildEmptySlotContent(fileName),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGuideImage({
+    required String fileName,
+    required String assetPath,
+    required BoxFit fit,
+    int? cacheWidth,
+  }) {
+    return Image.asset(
+      assetPath,
+      fit: fit,
+      cacheWidth: cacheWidth,
+      errorBuilder: (context, error, stackTrace) {
+        if (!kIsWeb) return _buildEmptySlotContent(fileName);
+        final webPng = fileName.replaceAll('.webp', '.png');
+        return Image.network(
+          'public/guide/$webPng',
+          fit: fit,
+          errorBuilder: (c, e, s) => Image.network(
+            'guide/$webPng',
+            fit: fit,
+            errorBuilder: (c2, e2, s2) => _buildEmptySlotContent(fileName),
+          ),
+        );
+      },
+    );
+  }
+
+  void _openFullscreenImage({
+    required String title,
+    required String fileName,
+    required String assetPath,
+  }) {
+    showDialog<void>(
+      context: context,
+      useSafeArea: false,
+      barrierColor: Colors.black.withValues(alpha: 0.94),
+      builder: (ctx) => Dialog.fullscreen(
+        backgroundColor: Colors.black.withValues(alpha: 0.94),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 10, 6),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 3.5,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        color: kVVPrimary,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('vv_guide_fullscreen_close'),
+                      tooltip: 'Close full screen',
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white,
+                        size: 24,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => Navigator.pop(ctx),
+                  behavior: HitTestBehavior.translucent,
+                  child: InteractiveViewer(
+                    minScale: 1.0,
+                    maxScale: 4.0,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: _buildGuideImage(
+                          fileName: fileName,
+                          assetPath: assetPath,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'preview_motion_controller.dart';
+import 'theme/winter/winter.dart';
 import 'vv_config.dart';
 import 'vv_tab_previews.dart';
 import 'vv_guide_modal.dart';
@@ -130,35 +131,38 @@ class _VVPillBadge extends StatelessWidget {
   final String label;
   final String tooltip;
   final IconData icon;
-  final Color color;
 
   const _VVPillBadge({
     required this.label,
     required this.tooltip,
     required this.icon,
-    required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final resolved = c.textSecondary;
     return Tooltip(
       message: tooltip,
-      child: VVPixelBox(
-        fillColor: kVVSurface,
-        borderColor: color.withValues(alpha: 0.45),
-        borderWidth: 1.0,
-        step: 1.5,
-        hasShadow: false,
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.surfaceSolid,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: resolved.withValues(alpha: 0.45),
+            width: 1.0,
+          ),
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 10, color: color),
+            Icon(icon, size: 10, color: resolved),
             const SizedBox(width: 3),
             Text(
               label,
               style: TextStyle(
-                color: color,
+                color: resolved,
                 fontSize: 9.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -179,7 +183,6 @@ class PackWideBadge extends StatelessWidget {
       label: 'Pack-wide',
       tooltip: 'Applies across all biomes (cannot blend per biome).',
       icon: Icons.lock_outline_rounded,
-      color: Color(0xFF94A3B8),
     );
   }
 }
@@ -193,12 +196,12 @@ class ExperimentalBadge extends StatelessWidget {
       label: 'Experimental',
       tooltip: 'Behavior may vary across Bedrock versions — test in game.',
       icon: Icons.science_outlined,
-      color: Color(0xFF94A3B8),
     );
   }
 }
 
-Widget _buildRowTitleBlock({
+Widget _buildRowTitleBlock(
+  BuildContext context, {
   required String label,
   required String? tooltip,
   required bool isPackWide,
@@ -207,6 +210,7 @@ Widget _buildRowTitleBlock({
   Widget? endWidget,
   bool enabled = true,
 }) {
+  final c = WinterColors.of(context);
   return Row(
     crossAxisAlignment: CrossAxisAlignment.center,
     children: [
@@ -219,7 +223,7 @@ Widget _buildRowTitleBlock({
             Text(
               label,
               style: TextStyle(
-                color: enabled ? Colors.white : Colors.white54,
+                color: enabled ? c.textPrimary : c.textMuted,
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -242,17 +246,17 @@ Widget _buildRowTitleBlock({
                     child: Container(
                       padding: const EdgeInsets.all(2.5),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(3),
+                        color: c.textPrimary.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(4),
                         border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.16),
+                          color: c.borderStrong.withValues(alpha: 0.45),
                           width: 0.8,
                         ),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.help_outline_rounded,
                         size: 13,
-                        color: Colors.white60,
+                        color: c.textSecondary,
                       ),
                     ),
                   ),
@@ -285,14 +289,17 @@ class VVSectionCard extends StatelessWidget {
     this.initiallyExpanded = false,
   }) : accent = accent ?? kVVPrimary;
 
-  Widget _buildHeaderTitle() {
+  Color _effectiveAccent(WinterColors c) =>
+      (c.isWinter && accent == kVVPrimary) ? c.primary : accent;
+
+  Widget _buildHeaderTitle(WinterColors c, Color effAccent) {
     return Row(
       children: [
         Container(
           width: 3.5,
           height: 15,
           decoration: BoxDecoration(
-            color: accent,
+            color: effAccent,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -300,8 +307,8 @@ class VVSectionCard extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: c.textPrimary,
               fontSize: 14,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.2,
@@ -315,53 +322,75 @@ class VVSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final effAccent = _effectiveAccent(c);
+
     if (collapsible) {
+      final inner = Material(
+        type: MaterialType.transparency,
+        child: Theme(
+          data: Theme.of(context).copyWith(
+            dividerColor: Colors.transparent,
+            splashColor: effAccent.withValues(alpha: 0.08),
+            highlightColor: Colors.transparent,
+          ),
+          child: ExpansionTile(
+            initiallyExpanded: initiallyExpanded,
+            tilePadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 2,
+            ),
+            childrenPadding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
+            iconColor: effAccent,
+            collapsedIconColor: c.textSecondary,
+            title: _buildHeaderTitle(c, effAccent),
+            children: children,
+          ),
+        ),
+      );
+
+      if (c.isWinter) {
+        return Container(
+          decoration: WinterDecorations.frostedCard(c, radius: 16),
+          child: inner,
+        );
+      }
+
       return VVPixelBox(
-        fillColor: kVVSurface,
-        borderColor: kVVBorder,
+        fillColor: c.surfaceSolid,
+        borderColor: c.border,
         borderWidth: 1.4,
         step: 3.5,
         hasShadow: true,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Theme(
-            data: Theme.of(context).copyWith(
-              dividerColor: Colors.transparent,
-              splashColor: accent.withValues(alpha: 0.08),
-              highlightColor: Colors.transparent,
-            ),
-            child: ExpansionTile(
-              initiallyExpanded: initiallyExpanded,
-              tilePadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 2,
-              ),
-              childrenPadding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
-              iconColor: accent,
-              collapsedIconColor: Colors.white54,
-              title: _buildHeaderTitle(),
-              children: children,
-            ),
-          ),
-        ),
+        child: inner,
+      );
+    }
+
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildHeaderTitle(c, effAccent),
+        if (children.isNotEmpty) const SizedBox(height: 12),
+        ...children,
+      ],
+    );
+
+    if (c.isWinter) {
+      return Container(
+        decoration: WinterDecorations.frostedCard(c, radius: 16),
+        padding: const EdgeInsets.all(14),
+        child: body,
       );
     }
 
     return VVPixelBox(
-      fillColor: kVVSurface,
-      borderColor: kVVBorder,
+      fillColor: c.surfaceSolid,
+      borderColor: c.border,
       borderWidth: 1.4,
       step: 3.5,
       hasShadow: true,
       padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildHeaderTitle(),
-          if (children.isNotEmpty) const SizedBox(height: 12),
-          ...children,
-        ],
-      ),
+      child: body,
     );
   }
 }
@@ -512,135 +541,161 @@ class _VVLabeledSliderState extends State<VVLabeledSlider> {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final effAccent = (c.isWinter && widget.accent == kVVPrimary)
+        ? c.primary
+        : widget.accent;
+    final thumbColor = c.isWinter ? c.accentGold : effAccent;
     final safeMax = _safeMax;
+
+    final innerContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildRowTitleBlock(
+          context,
+          label: widget.label,
+          tooltip: widget.tooltip,
+          isPackWide: widget.isPackWide,
+          isExperimental: widget.isExperimental,
+          enabled: widget.enabled,
+          endWidget: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _nudgeBtn(
+                c: c,
+                icon: Icons.remove_rounded,
+                enabled: widget.enabled,
+                onTap: () => _nudge(-1),
+              ),
+              const SizedBox(width: 4),
+              Container(
+                decoration: BoxDecoration(
+                  color: c.surfaceSolid,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: widget.enabled
+                        ? (c.isWinter
+                              ? c.accentGold.withValues(alpha: 0.65)
+                              : effAccent.withValues(alpha: 0.50))
+                        : c.border,
+                    width: 1.1,
+                  ),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3,
+                ),
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _valueNotifier,
+                  builder: (_, val, _) {
+                    final formatted = val.toStringAsFixed(widget.decimals);
+                    return Text(
+                      '$formatted${widget.unit}',
+                      style: WinterTheme.codeStyle(
+                        context,
+                        color: widget.enabled
+                            ? (c.isWinter ? c.accentGoldText : effAccent)
+                            : c.textMuted,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 4),
+              _nudgeBtn(
+                c: c,
+                icon: Icons.add_rounded,
+                enabled: widget.enabled,
+                onTap: () => _nudge(1),
+              ),
+            ],
+          ),
+        ),
+        ValueListenableBuilder<double>(
+          valueListenable: _valueNotifier,
+          builder: (context, val, _) {
+            final clamped = _clamp(val);
+            return SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                activeTrackColor: widget.enabled
+                    ? effAccent
+                    : c.textMuted.withValues(alpha: 0.35),
+                inactiveTrackColor: c.isDark
+                    ? c.surfaceSolid
+                    : c.border.withValues(alpha: 0.7),
+                disabledActiveTrackColor: c.textMuted.withValues(alpha: 0.3),
+                disabledInactiveTrackColor: c.surfaceSolid,
+                thumbColor: widget.enabled ? thumbColor : c.textMuted,
+                overlayColor: thumbColor.withValues(alpha: 0.16),
+                trackHeight: 5,
+                thumbShape: c.isWinter
+                    ? const RoundSliderThumbShape(enabledThumbRadius: 8)
+                    : _VVVoxelSliderThumbShape(
+                        fillColor: widget.enabled ? thumbColor : c.textMuted,
+                      ),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+              ),
+              child: Slider(
+                value: clamped,
+                min: widget.min,
+                max: safeMax,
+                divisions: safeMax > widget.min ? widget.divisions : null,
+                onChangeStart: widget.enabled
+                    ? (_) {
+                        PreviewMotionScope.read(context)?.beginDrag();
+                      }
+                    : null,
+                onChanged: widget.enabled
+                    ? (v) {
+                        final next = _clamp(v);
+                        _valueNotifier.value = next;
+                        widget.onChanged(next);
+                      }
+                    : null,
+                onChangeEnd: widget.enabled
+                    ? (v) {
+                        PreviewMotionScope.read(context)?.endDrag();
+                        final next = _clamp(v);
+                        _valueNotifier.value = next;
+                        widget.onChangeEnd?.call(next);
+                      }
+                    : null,
+              ),
+            );
+          },
+        ),
+      ],
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
-      child: VVPixelBox(
-        fillColor: kVVCard,
-        borderColor: kVVBorder,
-        borderWidth: 1.2,
-        step: 2.5,
-        hasShadow: false,
-        clipContents: false,
-        padding: const EdgeInsets.fromLTRB(10, 9, 10, 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildRowTitleBlock(
-              label: widget.label,
-              tooltip: widget.tooltip,
-              isPackWide: widget.isPackWide,
-              isExperimental: widget.isExperimental,
-              enabled: widget.enabled,
-              endWidget: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _nudgeBtn(
-                    icon: Icons.remove_rounded,
-                    enabled: widget.enabled,
-                    onTap: () => _nudge(-1),
-                  ),
-                  const SizedBox(width: 4),
-                  VVPixelBox(
-                    fillColor: kVVSurface,
-                    borderColor: widget.enabled
-                        ? widget.accent.withValues(alpha: 0.50)
-                        : kVVBorder,
-                    borderWidth: 1.1,
-                    step: 1.5,
-                    hasShadow: false,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    child: ValueListenableBuilder<double>(
-                      valueListenable: _valueNotifier,
-                      builder: (_, val, _) {
-                        final formatted = val.toStringAsFixed(widget.decimals);
-                        return Text(
-                          '$formatted${widget.unit}',
-                          style: TextStyle(
-                            color: widget.enabled
-                                ? widget.accent
-                                : Colors.white38,
-                            fontFamily: 'monospace',
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  _nudgeBtn(
-                    icon: Icons.add_rounded,
-                    enabled: widget.enabled,
-                    onTap: () => _nudge(1),
-                  ),
-                ],
+      child: c.isWinter
+          ? Container(
+              decoration: BoxDecoration(
+                color: c.cardElevated,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: c.border, width: 1.0),
               ),
+              padding: const EdgeInsets.fromLTRB(10, 9, 10, 4),
+              child: innerContent,
+            )
+          : VVPixelBox(
+              fillColor: c.card,
+              borderColor: c.border,
+              borderWidth: 1.2,
+              step: 2.5,
+              hasShadow: false,
+              clipContents: false,
+              padding: const EdgeInsets.fromLTRB(10, 9, 10, 4),
+              child: innerContent,
             ),
-            ValueListenableBuilder<double>(
-              valueListenable: _valueNotifier,
-              builder: (context, val, _) {
-                final clamped = _clamp(val);
-                return SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    activeTrackColor: widget.enabled
-                        ? widget.accent
-                        : Colors.white24,
-                    inactiveTrackColor: kVVSurface,
-                    disabledActiveTrackColor: Colors.white24,
-                    disabledInactiveTrackColor: kVVSurface,
-                    thumbColor: widget.enabled ? widget.accent : Colors.white38,
-                    overlayColor: widget.accent.withValues(alpha: 0.14),
-                    trackHeight: 5,
-                    thumbShape: _VVVoxelSliderThumbShape(
-                      fillColor: widget.enabled
-                          ? widget.accent
-                          : Colors.white38,
-                    ),
-                    overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 14,
-                    ),
-                  ),
-                  child: Slider(
-                    value: clamped,
-                    min: widget.min,
-                    max: safeMax,
-                    divisions: safeMax > widget.min ? widget.divisions : null,
-                    onChangeStart: widget.enabled
-                        ? (_) {
-                            PreviewMotionScope.read(context)?.beginDrag();
-                          }
-                        : null,
-                    onChanged: widget.enabled
-                        ? (v) {
-                            final next = _clamp(v);
-                            _valueNotifier.value = next;
-                            widget.onChanged(next);
-                          }
-                        : null,
-                    onChangeEnd: widget.enabled
-                        ? (v) {
-                            PreviewMotionScope.read(context)?.endDrag();
-                            final next = _clamp(v);
-                            _valueNotifier.value = next;
-                            widget.onChangeEnd?.call(next);
-                          }
-                        : null,
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
     );
   }
 
   Widget _nudgeBtn({
+    required WinterColors c,
     required IconData icon,
     required bool enabled,
     required VoidCallback onTap,
@@ -650,20 +705,18 @@ class _VVLabeledSliderState extends State<VVLabeledSlider> {
       behavior: HitTestBehavior.opaque,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
-        child: VVPixelBox(
-          fillColor: kVVSurface,
-          borderColor: kVVBorder,
-          borderWidth: 1.1,
-          step: 1.5,
-          hasShadow: false,
-          child: SizedBox(
-            width: 26,
-            height: 26,
-            child: Icon(
-              icon,
-              size: 14,
-              color: enabled ? Colors.white70 : Colors.white24,
-            ),
+        child: Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: c.surfaceSolid,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: c.border, width: 1.0),
+          ),
+          child: Icon(
+            icon,
+            size: 14,
+            color: enabled ? c.textSecondary : c.textMuted,
           ),
         ),
       ),
@@ -693,12 +746,14 @@ Future<Color?> showVVColorPickerDialog(
   required Color initialColor,
   Color accent = kVVPrimary,
 }) async {
+  final c = WinterColors.of(context);
+  final effAccent = (c.isWinter && accent == kVVPrimary) ? c.primary : accent;
   Color draftColor = Color(initialColor.toARGB32() | 0xFF000000);
   final hexController = TextEditingController(
     text: formatVVColorHex(draftColor).substring(1),
   );
 
-  final Color? picked = await showDialog<Color>(
+  final Color? picked = await showWinterDialog<Color>(
     context: context,
     builder: (dialogCtx) {
       return StatefulBuilder(
@@ -718,10 +773,10 @@ Future<Color?> showVVColorPickerDialog(
           }
 
           return AlertDialog(
-            backgroundColor: kVVSurface,
+            backgroundColor: c.surfaceSolid,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: const BorderSide(color: kVVBorder, width: 1.5),
+              borderRadius: WinterDecorations.dialogBorderRadius,
+              side: BorderSide(color: c.borderStrong, width: 1.4),
             ),
             titlePadding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -732,8 +787,8 @@ Future<Color?> showVVColorPickerDialog(
                   height: 24,
                   decoration: BoxDecoration(
                     color: draftColor,
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(color: Colors.white70, width: 1.5),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: c.borderStrong, width: 1.5),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -742,8 +797,8 @@ Future<Color?> showVVColorPickerDialog(
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: c.textPrimary,
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
@@ -751,9 +806,9 @@ Future<Color?> showVVColorPickerDialog(
                 ),
                 Text(
                   formatVVColorHex(draftColor),
-                  style: TextStyle(
-                    color: accent,
-                    fontFamily: 'monospace',
+                  style: WinterTheme.codeStyle(
+                    context,
+                    color: effAccent,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -767,7 +822,6 @@ Future<Color?> showVVColorPickerDialog(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Clean palette swatch strip
                     Wrap(
                       spacing: 7,
                       runSpacing: 7,
@@ -786,9 +840,9 @@ Future<Color?> showVVColorPickerDialog(
                             height: 26,
                             decoration: BoxDecoration(
                               color: swatch,
-                              borderRadius: BorderRadius.circular(5),
+                              borderRadius: BorderRadius.circular(6),
                               border: Border.all(
-                                color: selected ? accent : Colors.black87,
+                                color: selected ? effAccent : c.borderStrong,
                                 width: selected ? 2.4 : 1.2,
                               ),
                             ),
@@ -798,9 +852,9 @@ Future<Color?> showVVColorPickerDialog(
                     ),
                     const SizedBox(height: 12),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                       child: Container(
-                        color: kVVBackground,
+                        color: c.backgroundDeep,
                         padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
                         child: ColorPicker(
                           pickerColor: draftColor,
@@ -824,15 +878,15 @@ Future<Color?> showVVColorPickerDialog(
                             vertical: 9,
                           ),
                           decoration: BoxDecoration(
-                            color: kVVCard,
-                            borderRadius: BorderRadius.circular(7),
-                            border: Border.all(color: kVVBorder),
+                            color: c.card,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: c.border),
                           ),
-                          child: const Text(
+                          child: Text(
                             '#',
-                            style: TextStyle(
-                              color: Colors.white54,
-                              fontFamily: 'monospace',
+                            style: WinterTheme.codeStyle(
+                              context,
+                              color: c.textSecondary,
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
                             ),
@@ -848,30 +902,29 @@ Future<Color?> showVVColorPickerDialog(
                                 RegExp(r'[0-9a-fA-F]'),
                               ),
                             ],
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontFamily: 'monospace',
+                            style: WinterTheme.codeStyle(
+                              context,
+                              color: c.textPrimary,
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
-                              letterSpacing: 1.4,
-                            ),
+                            ).copyWith(letterSpacing: 1.4),
                             decoration: InputDecoration(
                               counterText: '',
                               isDense: true,
                               filled: true,
-                              fillColor: kVVCard,
+                              fillColor: c.card,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 9,
                               ),
                               enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(7),
-                                borderSide: const BorderSide(color: kVVBorder),
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: c.border),
                               ),
                               focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(7),
+                                borderRadius: BorderRadius.circular(8),
                                 borderSide: BorderSide(
-                                  color: accent,
+                                  color: effAccent,
                                   width: 1.5,
                                 ),
                               ),
@@ -899,17 +952,17 @@ Future<Color?> showVVColorPickerDialog(
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogCtx).pop(),
-                child: const Text(
+                child: Text(
                   'Cancel',
-                  style: TextStyle(color: Colors.white54),
+                  style: TextStyle(color: c.textSecondary),
                 ),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: Colors.black,
+                  backgroundColor: effAccent,
+                  foregroundColor: c.onPrimary,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
                 onPressed: () => Navigator.of(dialogCtx).pop(draftColor),
@@ -953,7 +1006,66 @@ class VVColorRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final effAccent = (c.isWinter && accent == kVVPrimary) ? c.primary : accent;
     final hexLabel = formatVVColorHex(color);
+    final rowChild = Row(
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: c.textPrimary.withValues(alpha: 0.72),
+              width: 1.4,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _buildRowTitleBlock(
+            context,
+            label: label,
+            tooltip: tooltip,
+            isPackWide: isPackWide,
+            isExperimental: isExperimental,
+            trailingBadge: trailingBadge,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: c.surfaceSolid,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: c.border, width: 1.0),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                hexLabel,
+                style: WinterTheme.codeStyle(
+                  context,
+                  color: c.textSecondary,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.edit_rounded,
+                size: 11,
+                color: c.isWinter ? c.accentGoldText : effAccent,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: GestureDetector(
@@ -962,66 +1074,36 @@ class VVColorRow extends StatelessWidget {
             context,
             title: label,
             initialColor: color,
-            accent: accent,
+            accent: effAccent,
           );
           if (picked != null) onChanged(picked);
         },
         behavior: HitTestBehavior.opaque,
-        child: VVPixelBox(
-          fillColor: kVVCard,
-          borderColor: kVVBorder,
-          borderWidth: 1.2,
-          step: 2.5,
-          hasShadow: false,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          child: Row(
-            children: [
-              VVPixelBox(
-                fillColor: color,
-                borderColor: Colors.white.withValues(alpha: 0.78),
-                borderWidth: 1.4,
-                step: 1.5,
-                hasShadow: false,
-                child: const SizedBox(width: 28, height: 28),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildRowTitleBlock(
-                  label: label,
-                  tooltip: tooltip,
-                  isPackWide: isPackWide,
-                  isExperimental: isExperimental,
-                  trailingBadge: trailingBadge,
+        child: c.isWinter
+            ? Container(
+                decoration: BoxDecoration(
+                  color: c.cardElevated,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.border, width: 1.0),
                 ),
-              ),
-              const SizedBox(width: 8),
-              VVPixelBox(
-                fillColor: kVVSurface,
-                borderColor: kVVBorder,
-                borderWidth: 1.1,
-                step: 1.5,
-                hasShadow: false,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      hexLabel,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontFamily: 'monospace',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(Icons.edit_rounded, size: 11, color: accent),
-                  ],
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 10,
                 ),
+                child: rowChild,
+              )
+            : VVPixelBox(
+                fillColor: c.card,
+                borderColor: c.border,
+                borderWidth: 1.2,
+                step: 2.5,
+                hasShadow: false,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 10,
+                ),
+                child: rowChild,
               ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -1057,6 +1139,50 @@ class VVSceneBoxCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final selBorder = c.isWinter ? c.accentGold : c.primary;
+    final selText = c.isWinter ? c.accentGold : c.primary;
+
+    final stackChild = Stack(
+      fit: StackFit.expand,
+      children: [
+        VVSceneArtwork(type: sceneType, color: color),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4.5),
+            decoration: BoxDecoration(
+              color: c.backgroundDeep.withValues(alpha: isSelected ? 0.90 : 0.80),
+              border: Border(
+                top: BorderSide(
+                  color: isSelected
+                      ? selBorder.withValues(alpha: 0.78)
+                      : c.border,
+                  width: 1.0,
+                ),
+              ),
+            ),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: isSelected ? selText : c.textPrimary,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+
     return GestureDetector(
       onTap: () {
         HapticFeedback.selectionClick();
@@ -1065,68 +1191,43 @@ class VVSceneBoxCard extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: AspectRatio(
         aspectRatio: aspectRatio,
-        child: Container(
-          decoration: BoxDecoration(
-            boxShadow: [
-              if (isSelected)
-                BoxShadow(
-                  color: kVVPrimary.withValues(alpha: 0.28),
-                  blurRadius: 10,
-                ),
-            ],
-          ),
-          child: VVPixelBox(
-            fillColor: kVVCard,
-            borderColor: isSelected ? kVVPrimary : const Color(0xFF334155),
-            borderWidth: isSelected ? 2.0 : 1.3,
-            step: 3.0,
-            hasShadow: true,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                VVSceneArtwork(type: sceneType, color: color),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 4.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: kVVBackground.withValues(
-                        alpha: isSelected ? 0.88 : 0.78,
-                      ),
-                      border: Border(
-                        top: BorderSide(
-                          color: isSelected
-                              ? kVVPrimary.withValues(alpha: 0.75)
-                              : kVVBorder,
-                          width: 1.0,
-                        ),
-                      ),
-                    ),
-                    child: Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          style: TextStyle(
-                            color: isSelected ? kVVPrimary : Colors.white,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
+        child: c.isWinter
+            ? AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOutCubic,
+                decoration: BoxDecoration(
+                  color: c.surfaceSolid,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isSelected ? selBorder : c.borderStrong,
+                    width: isSelected ? 2.0 : 1.1,
                   ),
+                  boxShadow: isSelected
+                      ? WinterDecorations.goldGlow(c, intensity: 0.8)
+                      : null,
                 ),
-              ],
-            ),
-          ),
-        ),
+                clipBehavior: Clip.antiAlias,
+                child: stackChild,
+              )
+            : Container(
+                decoration: BoxDecoration(
+                  boxShadow: [
+                    if (isSelected)
+                      BoxShadow(
+                        color: c.primary.withValues(alpha: 0.28),
+                        blurRadius: 10,
+                      ),
+                  ],
+                ),
+                child: VVPixelBox(
+                  fillColor: c.card,
+                  borderColor: isSelected ? c.primary : c.borderStrong,
+                  borderWidth: isSelected ? 2.0 : 1.3,
+                  step: 3.0,
+                  hasShadow: true,
+                  child: stackChild,
+                ),
+              ),
       ),
     );
   }
@@ -1208,41 +1309,66 @@ class VVSwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final effAccent = (c.isWinter && accent == kVVPrimary)
+        ? c.secondary
+        : accent;
+    final thumbColor = c.isWinter ? c.accentGold : effAccent;
+
+    final row = Row(
+      children: [
+        Expanded(
+          child: _buildRowTitleBlock(
+            context,
+            label: label,
+            tooltip: tooltip,
+            isPackWide: isPackWide,
+            isExperimental: isExperimental,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Switch(
+          value: value,
+          onChanged: onChanged,
+          activeThumbColor: thumbColor,
+          activeTrackColor: effAccent.withValues(alpha: 0.55),
+          inactiveThumbColor: c.textSecondary,
+          inactiveTrackColor: c.surfaceSolid,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ],
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: GestureDetector(
         onTap: () => onChanged(!value),
         behavior: HitTestBehavior.opaque,
-        child: VVPixelBox(
-          fillColor: kVVCard,
-          borderColor: kVVBorder,
-          borderWidth: 1.2,
-          step: 2.5,
-          hasShadow: false,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: _buildRowTitleBlock(
-                  label: label,
-                  tooltip: tooltip,
-                  isPackWide: isPackWide,
-                  isExperimental: isExperimental,
+        child: c.isWinter
+            ? Container(
+                decoration: BoxDecoration(
+                  color: c.cardElevated,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.border, width: 1.0),
                 ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                child: row,
+              )
+            : VVPixelBox(
+                fillColor: c.card,
+                borderColor: c.border,
+                borderWidth: 1.2,
+                step: 2.5,
+                hasShadow: false,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                child: row,
               ),
-              const SizedBox(width: 8),
-              Switch(
-                value: value,
-                onChanged: onChanged,
-                activeThumbColor: accent,
-                activeTrackColor: accent.withValues(alpha: 0.38),
-                inactiveThumbColor: Colors.white54,
-                inactiveTrackColor: kVVSurface,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -1273,12 +1399,16 @@ class VVChipSelector<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final effAccent = (c.isWinter && accent == kVVPrimary) ? c.primary : accent;
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildRowTitleBlock(
+            context,
             label: label,
             tooltip: tooltip,
             isPackWide: isPackWide,
@@ -1290,14 +1420,49 @@ class VVChipSelector<T> extends StatelessWidget {
             runSpacing: 8,
             children: options.map((opt) {
               final isSelected = opt.value == selected;
+              if (c.isWinter) {
+                return GestureDetector(
+                  onTap: () => onSelected(opt.value),
+                  behavior: HitTestBehavior.opaque,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    constraints: const BoxConstraints(minHeight: 40),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? effAccent.withValues(alpha: 0.20)
+                          : c.cardElevated,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isSelected ? effAccent : c.border,
+                        width: isSelected ? 1.5 : 1.0,
+                      ),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      opt.label,
+                      style: TextStyle(
+                        color: isSelected ? c.textPrimary : c.textSecondary,
+                        fontSize: 12,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                );
+              }
+
               return GestureDetector(
                 onTap: () => onSelected(opt.value),
                 behavior: HitTestBehavior.opaque,
                 child: VVPixelBox(
                   fillColor: isSelected
-                      ? accent.withValues(alpha: 0.18)
-                      : kVVCard,
-                  borderColor: isSelected ? accent : kVVBorder,
+                      ? effAccent.withValues(alpha: 0.18)
+                      : c.card,
+                  borderColor: isSelected ? effAccent : c.border,
                   borderWidth: isSelected ? 1.5 : 1.1,
                   step: 2.0,
                   hasShadow: false,
@@ -1308,7 +1473,7 @@ class VVChipSelector<T> extends StatelessWidget {
                   child: Text(
                     opt.label,
                     style: TextStyle(
-                      color: isSelected ? accent : Colors.white70,
+                      color: isSelected ? effAccent : c.textSecondary,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),

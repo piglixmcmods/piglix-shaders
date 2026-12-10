@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:flutter/material.dart';
 import 'piglix_logo_data.dart';
-import 'theme_controller.dart';
+import 'theme/winter/winter.dart';
 import 'vv_global_nav_bar.dart';
 import 'vv_config.dart';
 
@@ -768,12 +768,12 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette(true);
+    final c = WinterColors.of(context);
     final presets = _filteredPresets();
 
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: palette.bg,
+      backgroundColor: c.backgroundDeep,
       drawer: VvGlobalDrawer(
         currentTab: VvNavTab.presets,
         onOpenEditor: widget.onOpenBuilder,
@@ -787,142 +787,159 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
         onOpenPresets: () {},
         onOpenUpload: widget.onOpenUpload,
       ),
-      appBar: AppBar(
-        backgroundColor: palette.surface,
-        elevation: 0,
-        centerTitle: false,
-        automaticallyImplyLeading: false,
-        titleSpacing: 16,
-        title: Row(
-          children: [
-            Container(
-              width: 3.5,
-              height: 18,
-              decoration: BoxDecoration(
-                color: const Color(0xFF22C55E),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Text(
-              'SHADER PRESETS',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 16.0,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.8,
-              ),
-            ),
-          ],
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: WinterDecorations.backgroundGradient(c),
         ),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                // 1. Category Filter Bar
-                SliverToBoxAdapter(
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      child: Row(
-                        children: _categories.map((cat) {
-                          final isSel = _selectedCategory == cat;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: GestureDetector(
-                              onTap: () =>
-                                  setState(() => _selectedCategory = cat),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 7,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isSel
-                                      ? const Color(0xFF22C55E)
-                                      : palette.surface,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: isSel
-                                        ? const Color(0xFF4ADE80)
-                                        : palette.border,
-                                    width: 1.0,
-                                  ),
-                                  boxShadow: isSel
-                                      ? [
-                                          BoxShadow(
-                                            color: const Color(
-                                              0xFF22C55E,
-                                            ).withValues(alpha: 0.3),
-                                            blurRadius: 8,
-                                            offset: const Offset(0, 2),
-                                          ),
-                                        ]
-                                      : null,
-                                ),
-                                child: Text(
-                                  cat,
-                                  style: TextStyle(
-                                    color: isSel
-                                        ? Colors.black
-                                        : palette.textSecondary,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.6,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
+        child: SafeArea(
+          child: Column(
+            children: [
+              WinterHeaderSurface(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: Row(
+                  children: [
+                    if (c.isWinter) ...[
+                      WinterSnowflakeIcon(size: 18, color: c.accentGold),
+                      const SizedBox(width: 10),
+                    ] else ...[
+                      Container(
+                        width: 3.5,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          color: c.primary,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Text(
+                      'SHADER PRESETS',
+                      style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 16.0,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
                       ),
                     ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Scrollbar(
+                  child: CustomScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            physics: const BouncingScrollPhysics(),
+                            child: Row(
+                              children: _categories.map((cat) {
+                                final isSel = _selectedCategory == cat;
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: GestureDetector(
+                                    onTap: () =>
+                                        setState(() => _selectedCategory = cat),
+                                    child: AnimatedContainer(
+                                      duration: const Duration(
+                                        milliseconds: 160,
+                                      ),
+                                      curve: Curves.easeOutCubic,
+                                      constraints: const BoxConstraints(
+                                        minHeight: 40,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isSel ? c.primary : c.surface,
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                          color: isSel
+                                              ? (c.isWinter
+                                                    ? c.accentGold
+                                                    : c.primaryHover)
+                                              : c.border,
+                                          width: isSel ? 1.3 : 1.0,
+                                        ),
+                                        boxShadow: isSel
+                                            ? WinterDecorations.goldGlow(
+                                                c,
+                                                intensity: 0.65,
+                                              )
+                                            : null,
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        cat,
+                                        style: TextStyle(
+                                          color: isSel
+                                              ? c.onPrimary
+                                              : c.textSecondary,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.6,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate((
+                            context,
+                            index,
+                          ) {
+                            final p = presets[index];
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 14),
+                              child: WinterStaggeredEntrance(
+                                index: index,
+                                child: _buildPresetCard(context, p, c),
+                              ),
+                            );
+                          }, childCount: presets.length),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-
-                // 2. Presets List
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate((context, index) {
-                      final p = presets[index];
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: _buildPresetCard(context, p, palette),
-                      );
-                    }, childCount: presets.length),
-                  ),
-                ),
-              ],
-            ),
+              ),
+              VvGlobalBottomNav(
+                currentTab: VvNavTab.presets,
+                onOpenHome: () => Navigator.popUntil(context, (r) => r.isFirst),
+                onOpenBuilder: () => widget.onOpenBuilder?.call(),
+                onOpenGallery: () {
+                  if (widget.galleryPageBuilder != null) {
+                    fastPushReplacement(
+                      context,
+                      widget.galleryPageBuilder!(context),
+                    );
+                  } else {
+                    widget.onOpenGallery?.call();
+                  }
+                },
+                onOpenPresets: () {},
+                onOpenSettings: () {
+                  _scaffoldKey.currentState?.openDrawer();
+                },
+              ),
+            ],
           ),
-
-          // Shared Bottom Navigation Bar (Consistent with Home & Gallery)
-          VvGlobalBottomNav(
-            currentTab: VvNavTab.presets,
-            onOpenHome: () => Navigator.popUntil(context, (r) => r.isFirst),
-            onOpenBuilder: () => widget.onOpenBuilder?.call(),
-            onOpenGallery: () {
-              if (widget.galleryPageBuilder != null) {
-                fastPushReplacement(
-                  context,
-                  widget.galleryPageBuilder!(context),
-                );
-              } else {
-                widget.onOpenGallery?.call();
-              }
-            },
-            onOpenPresets: () {},
-            onOpenSettings: () {
-              _scaffoldKey.currentState?.openDrawer();
-            },
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -930,23 +947,12 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
   Widget _buildPresetCard(
     BuildContext context,
     ShaderPresetConfig p,
-    AppPalette palette,
+    WinterColors c,
   ) {
     final accent = _getPresetAccent(p.id);
 
     return Container(
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: palette.border, width: 1.0),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: WinterDecorations.frostedCard(c, radius: 16),
       clipBehavior: Clip.antiAlias,
       child: Material(
         color: Colors.transparent,
@@ -956,20 +962,16 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Catchy 16:9 Thumbnail Image with ONLY the Rating Badge
               _PresetThumbnail(preset: p, accent: accent),
-
-              // 2. Compact Details Section (Large Shader Name + Little Description)
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Large Shader Name
                     Text(
                       p.name,
                       style: TextStyle(
-                        color: palette.textPrimary,
+                        color: c.textPrimary,
                         fontSize: 17.0,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.3,
@@ -978,12 +980,10 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-
-                    // Little Description
                     Text(
                       p.description,
                       style: TextStyle(
-                        color: palette.textSecondary,
+                        color: c.textSecondary,
                         fontSize: 12.0,
                         height: 1.35,
                         fontWeight: FontWeight.w400,
@@ -991,58 +991,27 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-
                     const SizedBox(height: 12),
-
-                    // Better "APPLY PRESET" Button with Creeper Face Icon
-                    Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF22C55E), Color(0xFF16A34A)],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        ),
-                        borderRadius: BorderRadius.circular(10),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(
-                              0xFF22C55E,
-                            ).withValues(alpha: 0.28),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
+                    WinterPressButton(
+                      height: 48,
+                      radius: 14,
+                      isPrimary: true,
+                      onTap: () => widget.onSelectPreset(p),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          CreeperFaceIcon(size: 18, color: c.onPrimary),
+                          const SizedBox(width: 8),
+                          Text(
+                            'APPLY PRESET',
+                            style: TextStyle(
+                              color: c.onPrimary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.8,
+                            ),
                           ),
                         ],
-                      ),
-                      child: ElevatedButton(
-                        onPressed: () => widget.onSelectPreset(p),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          foregroundColor: Colors.black,
-                          shadowColor: Colors.transparent,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: const [
-                            CreeperFaceIcon(size: 18, color: Colors.black),
-                            SizedBox(width: 8),
-                            Text(
-                              'APPLY PRESET',
-                              style: TextStyle(
-                                color: Colors.black,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                   ],

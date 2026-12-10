@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'new_ui.dart';
+import 'theme/winter/winter.dart';
 import 'theme_controller.dart';
 import 'my_shaders_screen.dart';
 import 'analytics_service.dart';
@@ -29,24 +30,28 @@ void main() {
 
   // Safe Production Fallback for layout errors (Replaces default gray/red screen)
   ErrorWidget.builder = (FlutterErrorDetails details) {
+    final c = WinterColors.resolve(
+      isWinter: AppThemeController.isWinter,
+      isDark: AppThemeController.isDark,
+    );
     return Material(
-      color: const Color(0xFF080D14),
+      color: c.backgroundDeep,
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.shield_outlined,
-                color: Color(0xFF22C55E),
+                color: c.primary,
                 size: 44,
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'SHADER ENGINE NOTICE',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: c.textPrimary,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.8,
@@ -55,7 +60,7 @@ void main() {
               const SizedBox(height: 8),
               Text(
                 details.exceptionAsString(),
-                style: const TextStyle(color: Colors.white54, fontSize: 11),
+                style: TextStyle(color: c.textSecondary, fontSize: 11),
                 textAlign: TextAlign.center,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
@@ -100,10 +105,19 @@ class PiglixProApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: AppThemeController.isDarkMode,
-      builder: (context, isDark, _) {
-        final palette = AppPalette(isDark);
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        AppThemeController.isDarkMode,
+        AppThemeController.isWinterTheme,
+        AppThemeController.festiveEffectsEnabled,
+      ]),
+      builder: (context, _) {
+        final isDark = AppThemeController.isDarkMode.value;
+        final isWinter = AppThemeController.isWinterTheme.value;
+        final lightTheme = WinterTheme.build(isWinter: isWinter, isDark: false);
+        final darkTheme = WinterTheme.build(isWinter: isWinter, isDark: true);
+        final activeTheme = isDark ? darkTheme : lightTheme;
+
         return MaterialApp(
           title: 'Shader Generator for MCPE',
           debugShowCheckedModeBanner: false,
@@ -111,26 +125,20 @@ class PiglixProApp extends StatelessWidget {
             if (AnalyticsService.observer != null) AnalyticsService.observer!,
           ],
           themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
-          theme: ThemeData(
-            brightness: Brightness.light,
-            scaffoldBackgroundColor: palette.bg,
-            colorScheme: ColorScheme.light(
-              primary: palette.primary,
-              secondary: palette.surface,
-              surface: palette.surface,
-            ),
-            useMaterial3: true,
-          ),
-          darkTheme: ThemeData(
-            brightness: Brightness.dark,
-            scaffoldBackgroundColor: const Color(0xFF080D14),
-            colorScheme: const ColorScheme.dark(
-              primary: Color(0xFF22C55E),
-              secondary: Color(0xFF0E1722),
-              surface: Color(0xFF0E1722),
-            ),
-            useMaterial3: true,
-          ),
+          theme: lightTheme,
+          darkTheme: darkTheme,
+          builder: (context, child) {
+            final disableAnim =
+                MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+            return AnimatedTheme(
+              data: activeTheme,
+              duration: disableAnim
+                  ? Duration.zero
+                  : const Duration(milliseconds: 300),
+              curve: Curves.easeOutCubic,
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           home: const PiglixHomeScreen(),
         );
       },

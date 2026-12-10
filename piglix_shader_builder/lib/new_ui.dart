@@ -9,7 +9,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show compute;
 import 'minecraft_icons.dart';
 import 'my_shaders_screen.dart';
-import 'theme_controller.dart';
+import 'theme/winter/winter.dart';
 import 'shader_presets.dart';
 import 'vv_draft_store.dart';
 import 'vv_import.dart';
@@ -142,6 +142,7 @@ class PiglixHomeScreen extends StatefulWidget {
 
 class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  bool _drawerOpen = false;
 
   // Custom pack upload state
   List<int>? _uploadedShaderBytes;
@@ -179,24 +180,25 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
   Future<void> _checkPendingDraft() async {
     final draft = await EditorDraftStore.loadDraft();
     if (!mounted || draft == null) return;
+    final c = WinterColors.of(context);
 
-    await showDialog<void>(
+    await showWinterDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0E1722),
+        backgroundColor: c.surfaceSolid,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Color(0xFF1E293B), width: 1.2),
+          borderRadius: WinterDecorations.dialogBorderRadius,
+          side: BorderSide(color: c.borderStrong, width: 1.2),
         ),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.restore_rounded, color: Color(0xFF22C55E), size: 22),
-            SizedBox(width: 8),
+            Icon(Icons.restore_rounded, color: c.primary, size: 22),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Restore Unsaved Draft?',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: c.textPrimary,
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                 ),
@@ -206,7 +208,7 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
         ),
         content: Text(
           'Found unsaved shader settings for "${draft.config.packName}". Do you want to continue editing or discard them?',
-          style: const TextStyle(color: Colors.white70, fontSize: 13),
+          style: TextStyle(color: c.textSecondary, fontSize: 13),
         ),
         actions: [
           TextButton(
@@ -214,15 +216,15 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
               await EditorDraftStore.clearDraft();
               if (ctx.mounted) Navigator.pop(ctx);
             },
-            child: const Text(
+            child: Text(
               'Discard Draft',
-              style: TextStyle(color: Color(0xFF94A3B8)),
+              style: TextStyle(color: c.textSecondary),
             ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF22C55E),
-              foregroundColor: Colors.black,
+              backgroundColor: c.primary,
+              foregroundColor: c.onPrimary,
             ),
             onPressed: () {
               Navigator.pop(ctx);
@@ -489,24 +491,25 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
 
   void _snack(String msg, {bool isError = false}) {
     if (!mounted) return;
+    final c = WinterColors.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           msg,
-          style: const TextStyle(
-            color: Color(0xFFF2EFE9),
+          style: TextStyle(
+            color: c.textPrimary,
             fontWeight: FontWeight.w700,
             fontSize: 13,
           ),
         ),
         backgroundColor: isError
-            ? const Color(0xFF5D1E1E)
-            : const Color(0xFF262422),
+            ? c.error.withValues(alpha: 0.22)
+            : c.surfaceSolid,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: isError ? const Color(0xFFE57373) : const Color(0xFF5A524A),
+            color: isError ? c.error : c.borderStrong,
             width: 1.5,
           ),
         ),
@@ -517,12 +520,17 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette(true);
+    final c = WinterColors.of(context);
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: palette.bg,
+      backgroundColor: c.backgroundDeep,
       drawerScrimColor: Colors.black.withValues(alpha: 0.72),
       drawerEdgeDragWidth: 36,
+      onDrawerChanged: (isOpen) {
+        if (_drawerOpen != isOpen) {
+          setState(() => _drawerOpen = isOpen);
+        }
+      },
       drawer: VvGlobalDrawer(
         currentTab: VvNavTab.home,
         onOpenEditor: _openEditor,
@@ -530,150 +538,313 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
         onOpenPresets: _openPresetsPage,
         onOpenUpload: _uploadAndParseShader,
       ),
-      body: Stack(
-        children: [
-          // 1. Hero Sunset Landscape Background at the top
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: MediaQuery.of(context).size.height * 0.58,
-            child: Stack(
-              fit: StackFit.expand,
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: WinterDecorations.backgroundGradient(c),
+        ),
+        child: Stack(
+          children: [
+            // 1. Hero Sunset Landscape Background at the top
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: MediaQuery.of(context).size.height * 0.58,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(
+                    'assets/hero_sunset.webp',
+                    fit: BoxFit.cover,
+                    cacheWidth:
+                        (MediaQuery.sizeOf(context).width *
+                                MediaQuery.devicePixelRatioOf(context))
+                            .round()
+                            .clamp(480, 1440),
+                  ),
+                  // Gradient overlay fading into active background
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: c.isDark
+                            ? [
+                                c.bannerOverlayTop,
+                                Colors.transparent,
+                                c.backgroundDeep.withValues(alpha: 0.78),
+                                c.backgroundDeep,
+                              ]
+                            : [
+                                c.backgroundDeep.withValues(alpha: 0.45),
+                                c.backgroundDeep.withValues(alpha: 0.20),
+                                c.backgroundDeep.withValues(alpha: 0.84),
+                                c.backgroundDeep,
+                              ],
+                        stops: const [0.0, 0.35, 0.82, 1.0],
+                      ),
+                    ),
+                  ),
+                  if (c.isWinter)
+                    const Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: WinterAuroraHeader(height: 190),
+                    ),
+                ],
+              ),
+            ),
+
+            // 2. Subtle snowfall background on the Home screen only
+            if (c.isWinter)
+              Positioned.fill(
+                child: WinterSnowfallOverlay(paused: _drawerOpen),
+              ),
+
+            // 3. Main Scrollable Content
+            SafeArea(
+              child: Column(
+                children: [
+                  _buildTopBar(c),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final avail = constraints.maxHeight;
+                        const baseContentHeight = 580.0;
+                        final textScale = MediaQuery.textScalerOf(
+                          context,
+                        ).scale(1.0);
+                        final needsScroll =
+                            avail < baseContentHeight || textScale > 1.1;
+
+                        return SingleChildScrollView(
+                          physics: needsScroll
+                              ? const BouncingScrollPhysics()
+                              : const NeverScrollableScrollPhysics(),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: constraints.maxHeight,
+                            ),
+                            child: IntrinsicHeight(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    const Spacer(),
+                                    _buildHeroTextSection(c),
+                                    const SizedBox(height: 10),
+                                    _buildStartBuildingButton(c),
+                                    const SizedBox(height: 10),
+                                    _buildQuickActionCards(c),
+                                    const SizedBox(height: 10),
+                                    _buildShaderNameSection(c),
+                                    const SizedBox(height: 16),
+                                    _buildUploadCards(c),
+                                    const SizedBox(height: 10),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  _buildBottomNavBar(),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 1. Top Bar: Menu button + Centered Title with Winter ornaments + Guide button
+  Widget _buildTopBar(WinterColors c) {
+    const s = 2.5;
+    if (c.isWinter) {
+      return WinterHeaderSurface(
+        showStringLights: true,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const Positioned(
+              left: -6,
+              top: -8,
+              child: WinterHollyCorner(size: 26),
+            ),
+            const Positioned(
+              right: -6,
+              top: -8,
+              child: WinterHollyCorner(size: 26, mirrorX: true),
+            ),
+            Row(
               children: [
-                Image.asset(
-                  'assets/hero_sunset.webp',
-                  fit: BoxFit.cover,
-                  cacheWidth:
-                      (MediaQuery.sizeOf(context).width *
-                              MediaQuery.devicePixelRatioOf(context))
-                          .round()
-                          .clamp(480, 1440),
+                GestureDetector(
+                  onTap: () => _scaffoldKey.currentState?.openDrawer(),
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: WinterDecorations.frostedCard(
+                      c,
+                      radius: 14,
+                    ),
+                    child: Icon(
+                      Icons.menu_rounded,
+                      color: c.textPrimary,
+                      size: 22,
+                    ),
+                  ),
                 ),
-                // Gradient overlay fading into active background
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        palette.bannerOverlayTop,
-                        Colors.transparent,
-                        palette.bg.withValues(alpha: 0.75),
-                        palette.bg,
-                      ],
-                      stops: const [0.0, 0.35, 0.85, 1.0],
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 4),
+                                  child: WinterSnowflakeIcon(
+                                    size: 18,
+                                    color: c.accentGold,
+                                  ),
+                                ),
+                                const Positioned(
+                                  top: -8,
+                                  left: -4,
+                                  child: WinterSantaHatBadge(size: 15),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Shader ',
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: c.textPrimary,
+                                letterSpacing: -0.3,
+                                shadows: c.isDark
+                                    ? const [
+                                        Shadow(
+                                          color: Colors.black87,
+                                          blurRadius: 8,
+                                          offset: Offset(0, 2),
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                            ),
+                            Text(
+                              'Generator',
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: c.primary,
+                                letterSpacing: -0.3,
+                                shadows: c.isDark
+                                    ? const [
+                                        Shadow(
+                                          color: Colors.black87,
+                                          blurRadius: 8,
+                                          offset: Offset(0, 2),
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'FOR MCPE',
+                        style: TextStyle(
+                          fontSize: 11.0,
+                          fontWeight: FontWeight.w700,
+                          color: c.iceHighlight,
+                          letterSpacing: 2.8,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                GestureDetector(
+                  onTap: _showWelcomeOnboardingSheet,
+                  behavior: HitTestBehavior.opaque,
+                  child: Tooltip(
+                    message: 'How to create & install shaders',
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: WinterDecorations.frostedCard(
+                        c,
+                        radius: 14,
+                      ),
+                      child: Icon(
+                        Icons.help_outline_rounded,
+                        color: c.accentGoldText,
+                        size: 21,
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
-          ),
+          ],
+        ),
+      );
+    }
 
-          // 2. Main Scrollable Content
-          SafeArea(
-            child: Column(
-              children: [
-                // Top App Bar: 3-line menu button on left + Piglix Studio title
-                _buildTopBar(palette),
-
-                // Responsive content that maintains a stable widget tree and scrolls cleanly when keyboard opens
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final avail = constraints.maxHeight;
-                      const baseContentHeight = 580.0;
-                      final textScale = MediaQuery.textScalerOf(
-                        context,
-                      ).scale(1.0);
-                      final needsScroll =
-                          avail < baseContentHeight || textScale > 1.1;
-
-                      return SingleChildScrollView(
-                        physics: needsScroll
-                            ? const BouncingScrollPhysics()
-                            : const NeverScrollableScrollPhysics(),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight,
-                          ),
-                          child: IntrinsicHeight(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  const Spacer(),
-                                  _buildHeroTextSection(palette),
-                                  const SizedBox(height: 10),
-                                  _buildStartBuildingButton(),
-                                  const SizedBox(height: 10),
-                                  _buildQuickActionCards(palette),
-                                  const SizedBox(height: 10),
-                                  _buildShaderNameSection(palette),
-                                  const SizedBox(height: 16),
-                                  _buildUploadCards(palette),
-                                  const SizedBox(height: 10),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                // Fixed Bottom Navigation Bar matching reference
-                _buildBottomNavBar(palette),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // 1. Top Bar: Hamburger button on Left + Centered Shader Generator Title + Theme Toggle
-  Widget _buildTopBar(AppPalette palette) {
-    const s = 2.5;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          // 3-Line Hamburger Menu Button
           GestureDetector(
             onTap: () => _scaffoldKey.currentState?.openDrawer(),
             child: CustomPaint(
               painter: PixelatedCardPainter(
-                fillColor: palette.card,
-                borderColor: const Color(0xFF22C55E),
+                fillColor: c.surface,
+                borderColor: c.primary,
                 borderWidth: 1.5,
                 step: s,
                 hasShadow: true,
               ),
               foregroundPainter: PixelatedBorderPainter(
-                borderColor: const Color(0xFF22C55E),
+                borderColor: c.primary,
                 borderWidth: 1.5,
                 step: s,
               ),
               child: ClipPath(
                 clipper: PixelatedClipper(s),
                 child: SizedBox(
-                  width: 42,
-                  height: 42,
+                  width: 48,
+                  height: 48,
                   child: Icon(
                     Icons.menu_rounded,
-                    color: palette.textPrimary,
+                    color: c.textPrimary,
                     size: 24,
                   ),
                 ),
               ),
             ),
           ),
-          // Centered Title & Subtitle matching reference screenshot
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -689,81 +860,59 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
-                          color: palette.textPrimary,
+                          color: c.textPrimary,
                           letterSpacing: -0.3,
-                          shadows: const [
-                            Shadow(
-                              color: Colors.black87,
-                              blurRadius: 8,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
                         ),
                       ),
-                      const Text(
+                      Text(
                         'Generator',
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF22C55E),
+                          color: c.primary,
                           letterSpacing: -0.3,
-                          shadows: [
-                            Shadow(
-                              color: Colors.black87,
-                              blurRadius: 8,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 3),
-                const Text(
+                Text(
                   'FOR MCPE',
                   style: TextStyle(
                     fontSize: 11.0,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF64748B),
+                    color: c.textSecondary,
                     letterSpacing: 2.8,
-                    shadows: [
-                      Shadow(
-                        color: Colors.black87,
-                        blurRadius: 4,
-                        offset: Offset(0, 1),
-                      ),
-                    ],
                   ),
                 ),
               ],
             ),
           ),
-          // Help / Guide Button on right (Opens onboarding guide on click)
           GestureDetector(
             onTap: _showWelcomeOnboardingSheet,
             child: Tooltip(
               message: 'How to create & install shaders',
               child: CustomPaint(
                 painter: PixelatedCardPainter(
-                  fillColor: palette.card,
-                  borderColor: const Color(0xFF22C55E),
+                  fillColor: c.surface,
+                  borderColor: c.primary,
                   borderWidth: 1.5,
                   step: s,
                   hasShadow: true,
                 ),
                 foregroundPainter: PixelatedBorderPainter(
-                  borderColor: const Color(0xFF22C55E),
+                  borderColor: c.primary,
                   borderWidth: 1.5,
                   step: s,
                 ),
-                child: const SizedBox(
-                  width: 42,
-                  height: 42,
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
                   child: Center(
                     child: Icon(
                       Icons.help_outline_rounded,
-                      color: Color(0xFF22C55E),
+                      color: c.primary,
                       size: 20,
                     ),
                   ),
@@ -776,16 +925,19 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
     );
   }
 
-  // 2. Hero Text Section matching exact screenshot (Bold, Thick, Big normal font)
-  Widget _buildHeroTextSection(AppPalette palette) {
+  // 2. Hero Text Section
+  Widget _buildHeroTextSection(WinterColors c) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 28,
+          width: 34,
           height: 4.0,
           decoration: BoxDecoration(
-            color: const Color(0xFF22C55E),
+            gradient: c.isWinter
+                ? LinearGradient(colors: [c.primary, c.accentGold])
+                : null,
+            color: c.isWinter ? null : c.primary,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -794,31 +946,33 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
           text: TextSpan(
             style: TextStyle(
               fontSize: 30.0,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w800,
               height: 1.05,
               letterSpacing: -0.5,
-              shadows: [
-                Shadow(
-                  color: palette.isDark ? Colors.black : Colors.black26,
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              shadows: c.isDark
+                  ? [
+                      const Shadow(
+                        color: Colors.black87,
+                        blurRadius: 10,
+                        offset: Offset(0, 2),
+                      ),
+                    ]
+                  : null,
             ),
             children: [
               TextSpan(
                 text: 'Create\nStunning\n',
-                style: TextStyle(color: palette.textPrimary),
+                style: TextStyle(color: c.textPrimary),
               ),
-              const TextSpan(
+              TextSpan(
                 text: 'Shaders\n',
-                style: TextStyle(color: Color(0xFF22C55E)),
+                style: TextStyle(color: c.primary),
               ),
               TextSpan(
                 text: 'for MCPE',
                 style: TextStyle(
-                  color: palette.textPrimary,
-                  fontWeight: FontWeight.w700,
+                  color: c.textPrimary,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
@@ -830,7 +984,7 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
           style: TextStyle(
             fontSize: 13.0,
             fontWeight: FontWeight.w600,
-            color: palette.textSecondary,
+            color: c.textSecondary,
             letterSpacing: 0.2,
           ),
         ),
@@ -838,21 +992,47 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
     );
   }
 
-  // 3. CTA Button: START GENERATING with Centered Simple Font & Pixelated Border
-  Widget _buildStartBuildingButton() {
+  // 3. CTA Button: START GENERATING
+  Widget _buildStartBuildingButton(WinterColors c) {
+    if (c.isWinter) {
+      return WinterPressButton(
+        onTap: _openEditor,
+        height: 54,
+        radius: 15,
+        isPrimary: true,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            WinterSnowflakeIcon(size: 18, color: c.accentGold),
+            const SizedBox(width: 8),
+            Text(
+              'START GENERATING',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: c.onPrimary,
+                fontSize: 16.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     const s = 4.0;
     return SizedBox(
       height: 54,
       child: CustomPaint(
         painter: PixelatedCardPainter(
-          fillColor: const Color(0xFF16A34A),
-          borderColor: const Color(0xFF4ADE80),
+          fillColor: c.primaryHover,
+          borderColor: c.primary,
           borderWidth: 2.0,
           step: s,
           hasShadow: true,
         ),
         foregroundPainter: PixelatedBorderPainter(
-          borderColor: const Color(0xFF4ADE80),
+          borderColor: c.primary,
           borderWidth: 2.0,
           step: s,
         ),
@@ -863,30 +1043,19 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
             child: InkWell(
               onTap: _openEditor,
               child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF22C55E), Color(0xFF16A34A)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                decoration: BoxDecoration(
+                  gradient: WinterDecorations.primaryButtonGradient(c),
                 ),
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: const Text(
+                child: Text(
                   'START GENERATING',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: c.onPrimary,
                     fontSize: 16.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.8,
-                    shadows: [
-                      Shadow(
-                        color: Colors.black54,
-                        blurRadius: 4,
-                        offset: Offset(0, 1.5),
-                      ),
-                    ],
                   ),
                 ),
               ),
@@ -897,41 +1066,47 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
     );
   }
 
-  // 4. Three Quick Action Cards: PRESETS (Curated Hub), MY SHADERS, COMMUNITY (Explore & Import)
-  Widget _buildQuickActionCards(AppPalette palette) {
+  // 4. Three Quick Action Cards: PRESETS, MY SHADERS, UPLOAD
+  Widget _buildQuickActionCards(WinterColors c) {
     return Row(
       children: [
-        // 1. PRESETS
         Expanded(
-          child: _buildActionTile(
-            palette: palette,
-            voxelIcon: VoxelIconType.enchantedBook,
-            label: 'PRESETS',
-            subtitle: 'Ready styles',
-            onTap: _openPresetsPage,
+          child: WinterStaggeredEntrance(
+            index: 0,
+            child: _buildActionTile(
+              colors: c,
+              voxelIcon: VoxelIconType.enchantedBook,
+              label: 'PRESETS',
+              subtitle: 'Ready styles',
+              onTap: _openPresetsPage,
+            ),
           ),
         ),
         const SizedBox(width: 10),
-        // 2. MY SHADERS
         Expanded(
-          child: _buildActionTile(
-            palette: palette,
-            voxelIcon: VoxelIconType.chest,
-            label: 'MY SHADERS',
-            subtitle: 'Saved packs',
-            onTap: _openMyShaders,
+          child: WinterStaggeredEntrance(
+            index: 1,
+            child: _buildActionTile(
+              colors: c,
+              voxelIcon: VoxelIconType.chest,
+              label: 'MY SHADERS',
+              subtitle: 'Saved packs',
+              onTap: _openMyShaders,
+            ),
           ),
         ),
         const SizedBox(width: 10),
-        // 3. UPLOAD PACK
         Expanded(
-          child: _buildActionTile(
-            palette: palette,
-            iconData: Icons.file_upload_rounded,
-            iconColor: const Color(0xFFA855F7),
-            label: 'UPLOAD',
-            subtitle: 'Edit existing',
-            onTap: _uploadAndParseShader,
+          child: WinterStaggeredEntrance(
+            index: 2,
+            child: _buildActionTile(
+              colors: c,
+              iconData: Icons.file_upload_rounded,
+              iconColor: c.isWinter ? c.iceHighlight : const Color(0xFFA855F7),
+              label: 'UPLOAD',
+              subtitle: 'Edit existing',
+              onTap: _uploadAndParseShader,
+            ),
           ),
         ),
       ],
@@ -939,7 +1114,7 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
   }
 
   Widget _buildActionTile({
-    required AppPalette palette,
+    required WinterColors colors,
     VoxelIconType? voxelIcon,
     IconData? iconData,
     Color? iconColor,
@@ -947,19 +1122,63 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
     required String subtitle,
     required VoidCallback onTap,
   }) {
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (voxelIcon != null)
+          AnimatedMinecraftIcon(type: voxelIcon, size: 28)
+        else if (iconData != null)
+          Icon(iconData, size: 28, color: iconColor ?? colors.textPrimary),
+        const SizedBox(height: 6),
+        Text(
+          label,
+          style: TextStyle(
+            color: colors.textPrimary,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.5,
+          ),
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          style: TextStyle(
+            color: colors.textSecondary,
+            fontSize: 9.5,
+            fontWeight: FontWeight.w600,
+          ),
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+
+    if (colors.isWinter) {
+      return WinterFrostedCard(
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+        radius: 16,
+        child: content,
+      );
+    }
+
     const s = 3.5;
     return GestureDetector(
       onTap: onTap,
       child: CustomPaint(
         painter: PixelatedCardPainter(
-          fillColor: palette.card,
-          borderColor: palette.border,
+          fillColor: colors.card,
+          borderColor: colors.border,
           borderWidth: 1.4,
           step: s,
           hasShadow: true,
         ),
         foregroundPainter: PixelatedBorderPainter(
-          borderColor: palette.border,
+          borderColor: colors.border,
           borderWidth: 1.4,
           step: s,
         ),
@@ -967,56 +1186,59 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
           clipper: PixelatedClipper(s),
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (voxelIcon != null)
-                  AnimatedMinecraftIcon(type: voxelIcon, size: 28)
-                else if (iconData != null)
-                  Icon(iconData, size: 28, color: iconColor ?? Colors.white),
-                const SizedBox(height: 6),
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: palette.textPrimary,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                  ),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    color: palette.textSecondary,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
+            child: content,
           ),
         ),
       ),
     );
   }
 
-  // 6. SHADER NAME Section with Green Pencil + Randomize Dice / Shuffle Button
-  Widget _buildShaderNameSection(AppPalette palette) {
+  // 6. SHADER NAME Section
+  Widget _buildShaderNameSection(WinterColors c) {
     const s = 3.0;
+    final fieldRow = Row(
+      children: [
+        Icon(
+          Icons.edit_rounded,
+          color: c.isWinter ? c.accentGoldText : c.primary,
+          size: 18,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextField(
+            controller: _shaderNameCtrl,
+            focusNode: _shaderNameFocusNode,
+            keyboardType: TextInputType.text,
+            textInputAction: TextInputAction.done,
+            enableInteractiveSelection: true,
+            cursorColor: c.primary,
+            style: TextStyle(
+              color: c.textPrimary,
+              fontSize: 14.0,
+              fontWeight: FontWeight.w600,
+            ),
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              hintText: 'Enter shader name...',
+              hintStyle: TextStyle(color: c.textMuted, fontSize: 13.0),
+              isDense: false,
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+          ),
+        ),
+      ],
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'SHADER NAME',
           style: TextStyle(
-            color: palette.textPrimary,
+            color: c.textPrimary,
             fontSize: 12.0,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.8,
@@ -1033,243 +1255,87 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
                     _shaderNameFocusNode.requestFocus();
                   }
                 },
-                child: CustomPaint(
-                  painter: PixelatedCardPainter(
-                    fillColor: palette.card,
-                    borderColor: palette.border,
-                    borderWidth: 1.4,
-                    step: s,
-                    hasShadow: false,
-                  ),
-                  foregroundPainter: PixelatedBorderPainter(
-                    borderColor: palette.border,
-                    borderWidth: 1.4,
-                    step: s,
-                  ),
-                  child: ClipPath(
-                    clipper: PixelatedClipper(s),
-                    child: Container(
-                      height: 48,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.edit_rounded,
-                            color: Color(0xFF22C55E),
-                            size: 18,
+                child: c.isWinter
+                    ? Container(
+                        height: 48,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: WinterDecorations.frostedCard(c, radius: 14),
+                        child: fieldRow,
+                      )
+                    : CustomPaint(
+                        painter: PixelatedCardPainter(
+                          fillColor: c.card,
+                          borderColor: c.border,
+                          borderWidth: 1.4,
+                          step: s,
+                          hasShadow: false,
+                        ),
+                        foregroundPainter: PixelatedBorderPainter(
+                          borderColor: c.border,
+                          borderWidth: 1.4,
+                          step: s,
+                        ),
+                        child: ClipPath(
+                          clipper: PixelatedClipper(s),
+                          child: Container(
+                            height: 48,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: fieldRow,
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: _shaderNameCtrl,
-                              focusNode: _shaderNameFocusNode,
-                              keyboardType: TextInputType.text,
-                              textInputAction: TextInputAction.done,
-                              enableInteractiveSelection: true,
-                              cursorColor: const Color(0xFF22C55E),
-                              style: TextStyle(
-                                color: palette.textPrimary,
-                                fontSize: 14.0,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              decoration: InputDecoration(
-                                border: InputBorder.none,
-                                hintText: 'Enter shader name...',
-                                hintStyle: TextStyle(
-                                  color: palette.textMuted,
-                                  fontSize: 13.0,
-                                ),
-                                isDense: false,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                ),
               ),
             ),
             const SizedBox(width: 8),
-            // Square reload button with exact matching height
             Tooltip(
               message:
                   'Change shader name (Tap to roll, long-press to pick from list)',
               child: GestureDetector(
                 onTap: _randomizeShaderName,
-                onLongPress: () {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (ctx) => Padding(
-                      padding: EdgeInsets.only(
-                        bottom: MediaQuery.of(ctx).viewInsets.bottom,
-                      ),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: palette.surface,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(20),
+                onLongPress: () => _showNamePresetSheet(c),
+                child: c.isWinter
+                    ? Container(
+                        width: 48,
+                        height: 48,
+                        decoration: WinterDecorations.frostedCard(
+                          c,
+                          highlighted: true,
+                          radius: 14,
+                        ),
+                        child: const Center(
+                          child: AnimatedMinecraftIcon(
+                            type: VoxelIconType.reload,
+                            size: 22,
                           ),
-                          border: Border.all(color: palette.border),
                         ),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 16,
-                          horizontal: 16,
+                      )
+                    : CustomPaint(
+                        painter: PixelatedCardPainter(
+                          fillColor: c.card,
+                          borderColor: c.primary,
+                          borderWidth: 1.5,
+                          step: s,
+                          hasShadow: true,
                         ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Center(
-                              child: Container(
-                                width: 36,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: palette.border,
-                                  borderRadius: BorderRadius.circular(2),
-                                ),
+                        foregroundPainter: PixelatedBorderPainter(
+                          borderColor: c.primary,
+                          borderWidth: 1.5,
+                          step: s,
+                        ),
+                        child: ClipPath(
+                          clipper: PixelatedClipper(s),
+                          child: const SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: Center(
+                              child: AnimatedMinecraftIcon(
+                                type: VoxelIconType.reload,
+                                size: 22,
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'CHOOSE SHADER NAME',
-                              style: TextStyle(
-                                color: palette.textPrimary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: _namePresets.map((name) {
-                                final isSel = _shaderNameCtrl.text == name;
-                                return ChoiceChip(
-                                  label: Text(name),
-                                  selected: isSel,
-                                  onSelected: (_) {
-                                    setState(() => _shaderNameCtrl.text = name);
-                                    Navigator.pop(ctx);
-                                  },
-                                  selectedColor: const Color(0xFF22C55E),
-                                  labelStyle: TextStyle(
-                                    color: isSel
-                                        ? Colors.black
-                                        : palette.textPrimary,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 12,
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                            const SizedBox(height: 14),
-                            Text(
-                              'OR TYPE CUSTOM NAME:',
-                              style: TextStyle(
-                                color: palette.textSecondary,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 11,
-                                letterSpacing: 0.6,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Container(
-                                    height: 42,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: palette.card,
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: palette.border),
-                                    ),
-                                    child: TextField(
-                                      controller: _shaderNameCtrl,
-                                      keyboardType: TextInputType.text,
-                                      textInputAction: TextInputAction.done,
-                                      onSubmitted: (_) => Navigator.pop(ctx),
-                                      style: TextStyle(
-                                        color: palette.textPrimary,
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                      decoration: InputDecoration(
-                                        border: InputBorder.none,
-                                        hintText: 'Type custom shader name...',
-                                        hintStyle: TextStyle(
-                                          color: palette.textMuted,
-                                          fontSize: 12.5,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF22C55E),
-                                    foregroundColor: Colors.black,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                    ),
-                                  ),
-                                  onPressed: () => Navigator.pop(ctx),
-                                  child: const Text(
-                                    'Done',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
-                child: CustomPaint(
-                  painter: PixelatedCardPainter(
-                    fillColor: palette.card,
-                    borderColor: const Color(0xFF22C55E),
-                    borderWidth: 1.5,
-                    step: s,
-                    hasShadow: true,
-                  ),
-                  foregroundPainter: PixelatedBorderPainter(
-                    borderColor: const Color(0xFF22C55E),
-                    borderWidth: 1.5,
-                    step: s,
-                  ),
-                  child: ClipPath(
-                    clipper: PixelatedClipper(s),
-                    child: const SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Center(
-                        child: AnimatedMinecraftIcon(
-                          type: VoxelIconType.reload,
-                          size: 22,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
               ),
             ),
           ],
@@ -1278,141 +1344,262 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
     );
   }
 
-  // 7. Custom Pack Logo Upload Card matching Shader Name size, padding & style
-  Widget _buildUploadCards(AppPalette palette) {
+  void _showNamePresetSheet(WinterColors c) {
+    showWinterBottomSheet<void>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: Container(
+          decoration: BoxDecoration(
+            color: c.surfaceSolid,
+            borderRadius: WinterDecorations.sheetBorderRadius,
+            border: Border.all(color: c.borderStrong, width: 1.2),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: c.borderStrong,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'CHOOSE SHADER NAME',
+                style: TextStyle(
+                  color: c.textPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _namePresets.map((name) {
+                  final isSel = _shaderNameCtrl.text == name;
+                  return ChoiceChip(
+                    label: Text(name),
+                    selected: isSel,
+                    onSelected: (_) {
+                      setState(() => _shaderNameCtrl.text = name);
+                      Navigator.pop(ctx);
+                    },
+                    selectedColor: c.primary,
+                    labelStyle: TextStyle(
+                      color: isSel ? c.onPrimary : c.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'OR TYPE CUSTOM NAME:',
+                style: TextStyle(
+                  color: c.textSecondary,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 11,
+                  letterSpacing: 0.6,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      height: 48,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: c.card,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: TextField(
+                        controller: _shaderNameCtrl,
+                        keyboardType: TextInputType.text,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => Navigator.pop(ctx),
+                        style: TextStyle(
+                          color: c.textPrimary,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
+                          hintText: 'Type custom shader name...',
+                          hintStyle: TextStyle(
+                            color: c.textMuted,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text(
+                      'Done',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 7. Custom Pack Logo Upload Card
+  Widget _buildUploadCards(WinterColors c) {
     final hasLogo = _uploadedLogoBytes != null;
     const s = 3.0;
+    final rowContent = Row(
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: hasLogo ? c.secondary : c.borderStrong,
+              width: 1.2,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: hasLogo
+              ? Image.memory(_uploadedLogoBytes!, fit: BoxFit.cover)
+              : Center(
+                  child: Icon(
+                    Icons.image_outlined,
+                    color: c.textSecondary,
+                    size: 18,
+                  ),
+                ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                hasLogo
+                    ? (_uploadedLogoName ?? 'Pack Icon')
+                    : 'Default Pack Icon',
+                style: TextStyle(
+                  color: c.textPrimary,
+                  fontSize: 13.0,
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 1),
+              Text(
+                hasLogo
+                    ? 'Tap to change 1:1 icon'
+                    : 'Tap to set custom 1:1 logo',
+                style: TextStyle(color: c.textSecondary, fontSize: 10.5),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: hasLogo ? c.secondarySurface : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: hasLogo ? c.secondary : c.borderStrong,
+              width: 1.2,
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            hasLogo ? Icons.check_rounded : Icons.file_upload_outlined,
+            color: hasLogo ? c.secondaryText : c.textSecondary,
+            size: 16,
+          ),
+        ),
+      ],
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'PACK ICON',
           style: TextStyle(
-            color: palette.textPrimary,
+            color: c.textPrimary,
             fontSize: 12.0,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.8,
           ),
         ),
         const SizedBox(height: 6),
-        GestureDetector(
-          onTap: _pickCustomLogo,
-          child: CustomPaint(
-            painter: PixelatedCardPainter(
-              fillColor: palette.card,
-              borderColor: palette.border,
-              borderWidth: 1.4,
-              step: s,
-              hasShadow: true,
-            ),
-            foregroundPainter: PixelatedBorderPainter(
-              borderColor: palette.border,
-              borderWidth: 1.4,
-              step: s,
-            ),
-            child: ClipPath(
-              clipper: PixelatedClipper(s),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 48),
+        c.isWinter
+            ? WinterFrostedCard(
+                onTap: _pickCustomLogo,
+                radius: 14,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
-                  vertical: 4,
+                  vertical: 9,
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: hasLogo
-                              ? const Color(0xFF22C55E)
-                              : palette.border,
-                          width: 1.2,
-                        ),
+                child: rowContent,
+              )
+            : GestureDetector(
+                onTap: _pickCustomLogo,
+                child: CustomPaint(
+                  painter: PixelatedCardPainter(
+                    fillColor: c.card,
+                    borderColor: c.border,
+                    borderWidth: 1.4,
+                    step: s,
+                    hasShadow: true,
+                  ),
+                  foregroundPainter: PixelatedBorderPainter(
+                    borderColor: c.border,
+                    borderWidth: 1.4,
+                    step: s,
+                  ),
+                  child: ClipPath(
+                    clipper: PixelatedClipper(s),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 4,
                       ),
-                      clipBehavior: Clip.antiAlias,
-                      child: hasLogo
-                          ? Image.memory(_uploadedLogoBytes!, fit: BoxFit.cover)
-                          : Center(
-                              child: Icon(
-                                Icons.image_outlined,
-                                color: palette.textSecondary,
-                                size: 18,
-                              ),
-                            ),
+                      child: rowContent,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            hasLogo
-                                ? (_uploadedLogoName ?? 'Pack Icon')
-                                : 'Default Pack Icon',
-                            style: TextStyle(
-                              color: palette.textPrimary,
-                              fontSize: 13.0,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            hasLogo
-                                ? 'Tap to change 1:1 icon'
-                                : 'Tap to set custom 1:1 logo',
-                            style: TextStyle(
-                              color: palette.textSecondary,
-                              fontSize: 10.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: hasLogo
-                            ? const Color(0xFF22C55E).withValues(alpha: 0.15)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: hasLogo
-                              ? const Color(0xFF22C55E)
-                              : palette.border,
-                          width: 1.2,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        hasLogo
-                            ? Icons.check_rounded
-                            : Icons.file_upload_outlined,
-                        color: hasLogo
-                            ? const Color(0xFF22C55E)
-                            : palette.textSecondary,
-                        size: 16,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
-        ),
       ],
     );
   }
 
   // 8. Shared Bottom Navigation Bar
-  Widget _buildBottomNavBar(AppPalette palette) {
+  Widget _buildBottomNavBar() {
     return VvGlobalBottomNav(
       currentTab: VvNavTab.home,
       onOpenHome: () {},

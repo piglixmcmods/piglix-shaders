@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'theme/winter/winter.dart';
 
 enum LegalType { privacy, terms, trademark, licenses }
 
@@ -9,31 +10,37 @@ class LegalPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
     final title = _getTitle(type);
     final icon = _getIcon(type);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF080D14),
+      backgroundColor: c.backgroundDeep,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0E1722),
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: WinterDecorations.appBarGradient(c),
+          ),
+        ),
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: Color(0xFF22C55E),
+            color: c.isWinter ? c.accentGoldText : c.primary,
             size: 20,
           ),
           onPressed: () => Navigator.pop(context),
         ),
         title: Row(
           children: [
-            Icon(icon, color: const Color(0xFF22C55E), size: 20),
+            Icon(icon, color: c.primary, size: 20),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: c.textPrimary,
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -44,30 +51,34 @@ class LegalPage extends StatelessWidget {
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(color: const Color(0xFF1E293B), height: 1),
+          child: Container(color: c.border, height: 1),
         ),
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(type),
-              const SizedBox(height: 20),
-              ..._buildCards(type),
-              const SizedBox(height: 30),
-              Center(
-                child: Text(
-                  '© 2026 Piglix Labs • All rights reserved',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.35),
-                    fontSize: 12,
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: WinterDecorations.backgroundGradient(c),
+        ),
+        child: SafeArea(
+          child: Scrollbar(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader(type, c),
+                  const SizedBox(height: 20),
+                  ..._buildCards(type, c),
+                  const SizedBox(height: 30),
+                  Center(
+                    child: Text(
+                      '© 2026 Piglix Labs • All rights reserved',
+                      style: TextStyle(color: c.textMuted, fontSize: 12),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 20),
+                ],
               ),
-              const SizedBox(height: 20),
-            ],
+            ),
           ),
         ),
       ),
@@ -100,16 +111,16 @@ class LegalPage extends StatelessWidget {
     }
   }
 
-  Widget _buildHeader(LegalType t) {
+  Widget _buildHeader(LegalType t, WinterColors c) {
     switch (t) {
       case LegalType.trademark:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
+          children: [
             Text(
               'UNOFFICIAL MINECRAFT\nCOMPANION APP',
               style: TextStyle(
-                color: Colors.white,
+                color: c.textPrimary,
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.5,
@@ -122,10 +133,10 @@ class LegalPage extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Shader Generator for MCPE —\nPrivacy Policy',
               style: TextStyle(
-                color: Colors.white,
+                color: c.textPrimary,
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.5,
@@ -136,7 +147,7 @@ class LegalPage extends StatelessWidget {
             Text(
               'Piglix Labs • Last updated: October 1, 2026',
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.45),
+                color: c.textSecondary,
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
               ),
@@ -147,10 +158,10 @@ class LegalPage extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Terms of Service',
               style: TextStyle(
-                color: Colors.white,
+                color: c.textPrimary,
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.5,
@@ -160,7 +171,7 @@ class LegalPage extends StatelessWidget {
             Text(
               'Piglix Labs • Last updated: October 1, 2026',
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.45),
+                color: c.textSecondary,
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
               ),
@@ -171,10 +182,10 @@ class LegalPage extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Open Source Licenses & Attributions',
               style: TextStyle(
-                color: Colors.white,
+                color: c.textPrimary,
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.5,
@@ -184,7 +195,7 @@ class LegalPage extends StatelessWidget {
             Text(
               'Third-Party Software & Open-Source Projects',
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.45),
+                color: c.textSecondary,
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
               ),
@@ -194,17 +205,19 @@ class LegalPage extends StatelessWidget {
     }
   }
 
-  List<Widget> _buildCards(LegalType t) {
+  List<Widget> _buildCards(LegalType t, WinterColors c) {
     switch (t) {
       case LegalType.trademark:
         return [
           _legalCard(
+            colors: c,
             title: 'Important Notice',
             content:
                 'NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.',
             highlight: true,
           ),
           _legalCard(
+            colors: c,
             title: 'Trademark Information',
             content:
                 '• "Minecraft" is a registered trademark of Mojang Synergies AB.\n\n'
@@ -213,6 +226,7 @@ class LegalPage extends StatelessWidget {
                 '• This app complies with the Minecraft Commercial Usage Guidelines.',
           ),
           _legalCard(
+            colors: c,
             title: 'Commercial Guidelines Compliance',
             content:
                 '• In accordance with Mojang Brand and Asset Guidelines, this application does not distribute core Minecraft game assets or binaries.\n\n'
@@ -223,11 +237,13 @@ class LegalPage extends StatelessWidget {
       case LegalType.privacy:
         return [
           _legalCard(
+            colors: c,
             title: 'Overview',
             content:
                 'Piglix Labs ("we", "our", or "us") operates the Shader Generator for MCPE mobile application. This page informs you of our policies regarding the collection, use, and disclosure of personal data when you use our Application.',
           ),
           _legalCard(
+            colors: c,
             title: '1. Information Collection and Use',
             content:
                 'Shader Generator for MCPE is designed as a standalone utility tool:\n\n'
@@ -235,28 +251,33 @@ class LegalPage extends StatelessWidget {
                 '• Local Processing: All shader configurations, lighting adjustments, and pack generations are processed directly and locally on your device.',
           ),
           _legalCard(
+            colors: c,
             title: '2. Device Storage & File Permissions',
             content:
                 'The Application may request permission to access device storage solely for the purpose of exporting and saving generated shader .mcpack files directly to your device or Minecraft resource pack folder. We do not access, read, or modify any personal photos, private documents, or unrelated files.',
           ),
           _legalCard(
+            colors: c,
             title: '3. Advertising & Anonymous Usage Analytics',
             content:
                 'Shader Generator for MCPE does NOT contain any third-party advertising SDKs or ad trackers.\n\n'
                 'All shader configurations and .mcpack files are compiled 100% locally on your device. On mobile builds, the app uses Google Firebase Analytics solely to record anonymous, non-personal usage events (such as app opens, preset selections, guide views, and shader exports) to improve app stability and features.',
           ),
           _legalCard(
+            colors: c,
             title: '4. Families & All-Audience Friendly',
             content:
                 'Our Application is designed for all audiences and entertainment gaming players of all ages.\n\n'
                 'The Application collects no personally identifiable information (PII), requires no account, and contains zero advertisements. Aggregate usage telemetry collected by Firebase Analytics does not identify individual users.',
           ),
           _legalCard(
+            colors: c,
             title: '5. Changes to This Policy',
             content:
                 'We may update our Privacy Policy periodically. Any updates will be posted directly to this page with a revised "Last updated" date.',
           ),
           _legalCard(
+            colors: c,
             title: '6. Official Web Policy & Contact',
             content:
                 'Official Hosted Policy (Vercel):\nhttps://mcpe-shader-privacy.vercel.app\n\n'
@@ -268,26 +289,31 @@ class LegalPage extends StatelessWidget {
       case LegalType.terms:
         return [
           _legalCard(
+            colors: c,
             title: '1. Acceptance of Terms',
             content:
                 'By downloading, installing, or using Shader Generator for MCPE, you agree to be bound by these Terms of Service. If you do not agree, do not use the application.',
           ),
           _legalCard(
+            colors: c,
             title: '2. User Responsibility',
             content:
                 'You are solely responsible for the content you generate. You agree not to use this tool to modify files in ways that violate the End User License Agreement (EULA) of Minecraft or any third-party copyrights.',
           ),
           _legalCard(
+            colors: c,
             title: '3. Limitation of Liability',
             content:
                 'The app is provided "AS IS". Piglix Labs assumes no liability for game crashes, data loss, or account issues resulting from the use of custom shaders generated by this tool.',
           ),
           _legalCard(
+            colors: c,
             title: '4. Intellectual Property',
             content:
                 'The app\'s code and original UI are copyright Piglix Labs. Users retain rights to their custom shader configurations.',
           ),
           _legalCard(
+            colors: c,
             title: '5. Contact',
             content:
                 'Email: realpiglix@gmail.com\nWebsite: https://piglixmcmods.dev',
@@ -297,12 +323,14 @@ class LegalPage extends StatelessWidget {
       case LegalType.licenses:
         return [
           _legalCard(
+            colors: c,
             title: 'Flutter Framework',
             content:
                 'License: BSD 3-Clause License\n'
                 'Copyright 2014 The Flutter Authors. All rights reserved.',
           ),
           _legalCard(
+            colors: c,
             title: 'Packages & Third-Party Libraries',
             content:
                 '• archive — Apache 2.0 / MIT\n'
@@ -322,6 +350,7 @@ class LegalPage extends StatelessWidget {
   }
 
   Widget _legalCard({
+    required WinterColors colors,
     required String title,
     required String content,
     bool highlight = false,
@@ -330,15 +359,10 @@ class LegalPage extends StatelessWidget {
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0E1722),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: highlight
-              ? const Color(0xFF22C55E).withValues(alpha: 0.6)
-              : const Color(0xFF1E293B),
-          width: 1.2,
-        ),
+      decoration: WinterDecorations.frostedCard(
+        colors,
+        highlighted: highlight,
+        radius: 16,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -349,7 +373,7 @@ class LegalPage extends StatelessWidget {
                 width: 3.5,
                 height: 16,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF22C55E),
+                  color: colors.primary,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -357,8 +381,8 @@ class LegalPage extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    color: Color(0xFF22C55E),
+                  style: TextStyle(
+                    color: colors.primary,
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
                     letterSpacing: 0.3,
@@ -370,8 +394,8 @@ class LegalPage extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             content,
-            style: const TextStyle(
-              color: Color(0xFF94A3B8),
+            style: TextStyle(
+              color: colors.textSecondary,
               fontSize: 14,
               height: 1.55,
               fontWeight: FontWeight.w400,

@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'performance_tiers.dart';
+import 'theme/winter/winter.dart';
 import 'vv_biomes.dart';
 import 'vv_config.dart';
 import 'vv_editor_widgets.dart';
@@ -159,7 +160,7 @@ class VVBiomesTab extends StatefulWidget {
 }
 
 class _VVBiomesTabState extends State<VVBiomesTab> {
-  static Color get _accent => kVVPrimary;
+  Color _accentFor(BuildContext context) => WinterColors.of(context).primary;
 
   /// 0 = Global (Overworld), 1 = Biome Group, 2 = Single Biome
   int _layer = 0;
@@ -314,10 +315,11 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
   }
 
   Future<void> _openCopyFromDialog() async {
-    final picked = await showDialog<BiomeAppearanceOverride>(
+    final accent = _accentFor(context);
+    final picked = await showWinterDialog<BiomeAppearanceOverride>(
       context: context,
       builder: (ctx) =>
-          _CopyFromBiomeDialog(config: widget.config, accent: _accent),
+          _CopyFromBiomeDialog(config: widget.config, accent: accent),
     );
     if (picked != null && mounted) {
       _applyLayerOverride(picked);
@@ -360,6 +362,8 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
   }
 
   Widget _buildGroupSelector() {
+    final c = WinterColors.of(context);
+    final accent = c.primary;
     final groups = widget.config.biomeOverrides.groupOverrides;
     return Wrap(
       spacing: 8,
@@ -368,16 +372,18 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
         final bool isSelected = group == _selectedGroup;
         final bool isEdited = !(groups[group]?.isEmpty ?? true);
         return InkWell(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(11),
           onTap: () => setState(() => _selectedGroup = group),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 140),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: isSelected ? _accent.withValues(alpha: 0.18) : kVVSurface,
-              borderRadius: BorderRadius.circular(9),
+              color: isSelected
+                  ? accent.withValues(alpha: 0.18)
+                  : c.surfaceSolid,
+              borderRadius: BorderRadius.circular(11),
               border: Border.all(
-                color: isSelected ? _accent : kVVBorder,
+                color: isSelected ? accent : c.border,
                 width: isSelected ? 1.4 : 1.0,
               ),
             ),
@@ -389,7 +395,7 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
                     width: 7,
                     height: 7,
                     decoration: BoxDecoration(
-                      color: _accent,
+                      color: accent,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -398,9 +404,9 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
                 Text(
                   group.displayName,
                   style: TextStyle(
-                    color: isSelected ? _accent : Colors.white70,
+                    color: isSelected ? c.textPrimary : c.textSecondary,
                     fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w600,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -412,6 +418,8 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
   }
 
   Widget _buildSingleBiomeSelector() {
+    final c = WinterColors.of(context);
+    final accent = c.primary;
     final q = _searchQuery.trim().toLowerCase();
     final filtered = q.isEmpty
         ? kVanillaBiomes
@@ -429,21 +437,21 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
       children: [
         TextField(
           controller: _searchController,
-          style: const TextStyle(color: Colors.white, fontSize: 13),
+          style: TextStyle(color: c.textPrimary, fontSize: 13),
           decoration: InputDecoration(
             hintText:
                 'Search all 87 biomes by name or id (e.g. cherry_grove)...',
-            hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
-            prefixIcon: const Icon(
+            hintStyle: TextStyle(color: c.textMuted, fontSize: 12),
+            prefixIcon: Icon(
               Icons.search_rounded,
-              color: Colors.white54,
+              color: c.textSecondary,
               size: 18,
             ),
             suffixIcon: _searchQuery.isNotEmpty
                 ? IconButton(
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close_rounded,
-                      color: Colors.white54,
+                      color: c.textSecondary,
                       size: 17,
                     ),
                     onPressed: () {
@@ -454,18 +462,18 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
                 : null,
             isDense: true,
             filled: true,
-            fillColor: kVVSurface,
+            fillColor: c.surfaceSolid,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 12,
               vertical: 10,
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: kVVBorder),
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: c.border),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: _accent),
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: accent),
             ),
           ),
           onChanged: (v) => setState(() => _searchQuery = v),
@@ -475,17 +483,17 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
           children: [
             Text(
               'Showing ${filtered.length} of ${kVanillaBiomes.length} biomes',
-              style: const TextStyle(color: Colors.white54, fontSize: 11),
+              style: TextStyle(color: c.textSecondary, fontSize: 11),
             ),
             const Spacer(),
-            const Text(
+            Text(
               'Active: ',
-              style: TextStyle(color: Colors.white54, fontSize: 11),
+              style: TextStyle(color: c.textSecondary, fontSize: 11),
             ),
             Text(
               _selectedBiome.displayName,
               style: TextStyle(
-                color: _accent,
+                color: accent,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -498,84 +506,87 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
         Container(
           constraints: const BoxConstraints(maxHeight: 220),
           decoration: BoxDecoration(
-            color: kVVSurface,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: kVVBorder),
+            color: c.surfaceSolid,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: c.border),
           ),
           child: filtered.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.all(16),
+              ? Padding(
+                  padding: const EdgeInsets.all(16),
                   child: Center(
                     child: Text(
                       'No biomes match your search.',
-                      style: TextStyle(color: Colors.white54, fontSize: 12),
+                      style: TextStyle(color: c.textSecondary, fontSize: 12),
                     ),
                   ),
                 )
-              : ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, _) =>
-                      const Divider(height: 1, color: kVVBorder),
-                  itemBuilder: (ctx, idx) {
-                    final biome = filtered[idx];
-                    final bool isSelected = biome.id == _selectedBiome.id;
-                    final bool isEdited =
-                        !(overrides[biome.id]?.isEmpty ?? true);
-                    return InkWell(
-                      onTap: () => setState(() => _selectedBiomeId = biome.id),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 8,
-                        ),
-                        color: isSelected
-                            ? _accent.withValues(alpha: 0.14)
-                            : Colors.transparent,
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: isEdited ? _accent : Colors.white12,
-                                shape: BoxShape.circle,
+              : Scrollbar(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) =>
+                        Divider(height: 1, color: c.divider),
+                    itemBuilder: (ctx, idx) {
+                      final biome = filtered[idx];
+                      final bool isSelected = biome.id == _selectedBiome.id;
+                      final bool isEdited =
+                          !(overrides[biome.id]?.isEmpty ?? true);
+                      return InkWell(
+                        onTap: () =>
+                            setState(() => _selectedBiomeId = biome.id),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 8,
+                          ),
+                          color: isSelected
+                              ? accent.withValues(alpha: 0.14)
+                              : Colors.transparent,
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  color: isEdited
+                                      ? accent
+                                      : c.textMuted.withValues(alpha: 0.3),
+                                  shape: BoxShape.circle,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    biome.displayName,
-                                    style: TextStyle(
-                                      color: isSelected
-                                          ? _accent
-                                          : Colors.white,
-                                      fontSize: 12.5,
-                                      fontWeight: isSelected
-                                          ? FontWeight.w600
-                                          : FontWeight.w600,
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      biome.displayName,
+                                      style: TextStyle(
+                                        color: isSelected
+                                            ? accent
+                                            : c.textPrimary,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    biome.id,
-                                    style: const TextStyle(
-                                      color: Colors.white38,
-                                      fontFamily: 'monospace',
-                                      fontSize: 10.5,
+                                    Text(
+                                      biome.id,
+                                      style: WinterTheme.codeStyle(
+                                        context,
+                                        color: c.textMuted,
+                                        fontSize: 10.5,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                            _dimensionBadge(biome.dimension),
-                          ],
+                              _dimensionBadge(biome.dimension),
+                            ],
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
         ),
       ],
@@ -583,6 +594,8 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
   }
 
   Widget _buildActiveLayerBanner(BiomeAppearanceOverride ov) {
+    final c = WinterColors.of(context);
+    final accent = c.primary;
     final String targetTitle;
     final String targetNote;
     if (_layer == 0) {
@@ -607,10 +620,10 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
     return Container(
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: kVVSurface,
-        borderRadius: BorderRadius.circular(10),
+        color: c.surfaceSolid,
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: ov.isEmpty ? kVVBorder : _accent.withValues(alpha: 0.45),
+          color: ov.isEmpty ? c.border : accent.withValues(alpha: 0.45),
         ),
       ),
       child: Column(
@@ -621,8 +634,8 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
               Expanded(
                 child: Text(
                   targetTitle,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: c.textPrimary,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -636,15 +649,15 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
                 isOverridden: !ov.isEmpty,
                 overriddenLabel: 'Customized',
                 inheritedLabel: 'All Inherited',
-                accent: _accent,
+                accent: accent,
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
             targetNote,
-            style: const TextStyle(
-              color: Colors.white54,
+            style: TextStyle(
+              color: c.textSecondary,
               fontSize: 11.5,
               height: 1.25,
             ),
@@ -656,24 +669,24 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
             children: [
               OutlinedButton.icon(
                 onPressed: _openCopyFromDialog,
-                icon: Icon(Icons.copy_all_rounded, size: 15, color: _accent),
+                icon: Icon(Icons.copy_all_rounded, size: 15, color: accent),
                 label: const Text('Copy from...'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  backgroundColor: kVVCard,
-                  side: BorderSide(color: _accent.withValues(alpha: 0.5)),
+                  foregroundColor: c.textPrimary,
+                  backgroundColor: c.cardElevated,
+                  side: BorderSide(color: accent.withValues(alpha: 0.5)),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 11,
                     vertical: 8,
                   ),
-                  minimumSize: const Size(0, 34),
+                  minimumSize: const Size(0, 36),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   textStyle: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
               ),
@@ -682,22 +695,22 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
                 icon: const Icon(Icons.restart_alt_rounded, size: 15),
                 label: const Text('Reset layer'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white70,
-                  disabledForegroundColor: Colors.white24,
-                  backgroundColor: kVVCard,
-                  side: const BorderSide(color: kVVBorder),
+                  foregroundColor: c.textSecondary,
+                  disabledForegroundColor: c.textMuted.withValues(alpha: 0.4),
+                  backgroundColor: c.cardElevated,
+                  side: BorderSide(color: c.border),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 11,
                     vertical: 8,
                   ),
-                  minimumSize: const Size(0, 34),
+                  minimumSize: const Size(0, 36),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   textStyle: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
               ),
@@ -725,16 +738,17 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
         (value: effectiveValue, label: effectiveValue),
     ];
 
+    final accent = _accentFor(context);
     return _BiomeOverrideCard(
       isOverridden: isOverridden,
-      accent: _accent,
+      accent: accent,
       onClear: onClear,
       child: VVChipSelector<String>(
         label: label,
         tooltip: tooltip,
         options: chipOptions,
         selected: effectiveValue,
-        accent: _accent,
+        accent: accent,
         onSelected: onSelected,
       ),
     );
@@ -742,6 +756,8 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final accent = c.primary;
     final ov = _activeOverride;
     final base = _inheritedBaseline();
 
@@ -859,18 +875,18 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
         // Layer & Target Selector Card
         VVSectionCard(
           title: 'Override Layer',
-          accent: _accent,
+          accent: accent,
           badge: Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(
-              color: kVVSurface,
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: kVVBorder),
+              color: c.surfaceSolid,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: c.border),
             ),
             child: Text(
               'G $customGroupCount/10 · B $customBiomeCount/87',
-              style: const TextStyle(
-                color: Colors.white60,
+              style: TextStyle(
+                color: c.textSecondary,
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
               ),
@@ -887,7 +903,7 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
                 (value: 2, label: 'Single Biome'),
               ],
               selected: _layer,
-              accent: _accent,
+              accent: accent,
               onSelected: (v) => setState(() => _layer = v),
             ),
             if (_layer == 1) ...[
@@ -907,7 +923,7 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
         // Simple Biome Appearance Controls
         VVSectionCard(
           title: 'Biome Look & Weather',
-          accent: _accent,
+          accent: accent,
           children: [
             _buildPresetChipField(
               label: 'Water Preset',
@@ -925,7 +941,7 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
 
             _BiomeOverrideCard(
               isOverridden: ov.waterSurfaceColor != null,
-              accent: _accent,
+              accent: accent,
               onClear: () => _applyLayerOverride(
                 _clearBiomeField(ov, _BiomeField.waterSurfaceColor),
               ),
@@ -933,10 +949,10 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
                 label: 'Water Surface Color',
                 tooltip: 'minecraft:water_appearance.surface_color',
                 color: effectiveWaterColor,
-                accent: _accent,
+                accent: accent,
                 trailingBadge: _OverrideStatusPill(
                   isOverridden: ov.waterSurfaceColor != null,
-                  accent: _accent,
+                  accent: accent,
                 ),
                 onChanged: (c) =>
                     _applyLayerOverride(ov.copyWith(waterSurfaceColor: c)),
@@ -944,7 +960,7 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
             ),
             _BiomeOverrideCard(
               isOverridden: ov.waterSurfaceOpacity != null,
-              accent: _accent,
+              accent: accent,
               onClear: () => _applyLayerOverride(
                 _clearBiomeField(ov, _BiomeField.waterSurfaceOpacity),
               ),
@@ -957,7 +973,7 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
                 max: 1.0,
                 divisions: 100,
                 decimals: 2,
-                accent: _accent,
+                accent: accent,
                 onChanged: (v) => _applyLayerOverride(
                   ov.copyWith(waterSurfaceOpacity: v.clamp(0.0, 1.0)),
                   recordUndo: false,
@@ -970,7 +986,7 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
             ),
             _BiomeOverrideCard(
               isOverridden: ov.grassColor != null,
-              accent: _accent,
+              accent: accent,
               onClear: () => _applyLayerOverride(
                 _clearBiomeField(ov, _BiomeField.grassColor),
               ),
@@ -980,10 +996,10 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
                     ? 'minecraft:grass_appearance.color (currently using vanilla colormap)'
                     : 'minecraft:grass_appearance.color',
                 color: effectiveGrass,
-                accent: _accent,
+                accent: accent,
                 trailingBadge: _OverrideStatusPill(
                   isOverridden: ov.grassColor != null,
-                  accent: _accent,
+                  accent: accent,
                 ),
                 onChanged: (c) =>
                     _applyLayerOverride(ov.copyWith(grassColor: c)),
@@ -991,7 +1007,7 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
             ),
             _BiomeOverrideCard(
               isOverridden: ov.foliageColor != null,
-              accent: _accent,
+              accent: accent,
               onClear: () => _applyLayerOverride(
                 _clearBiomeField(ov, _BiomeField.foliageColor),
               ),
@@ -1001,10 +1017,10 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
                     ? 'minecraft:foliage_appearance.color (currently using vanilla colormap)'
                     : 'minecraft:foliage_appearance.color',
                 color: effectiveFoliage,
-                accent: _accent,
+                accent: accent,
                 trailingBadge: _OverrideStatusPill(
                   isOverridden: ov.foliageColor != null,
-                  accent: _accent,
+                  accent: accent,
                 ),
                 onChanged: (c) =>
                     _applyLayerOverride(ov.copyWith(foliageColor: c)),
@@ -1025,7 +1041,7 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
             ),
             _BiomeOverrideCard(
               isOverridden: ov.precipitationDensity != null,
-              accent: _accent,
+              accent: accent,
               onClear: () => _applyLayerOverride(
                 _clearBiomeField(ov, _BiomeField.precipitationDensity),
               ),
@@ -1040,7 +1056,7 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
                 divisions: 100,
                 decimals: 2,
                 enabled: effectivePrecip != 'none',
-                accent: _accent,
+                accent: accent,
                 onChanged: (v) => _applyLayerOverride(
                   ov.copyWith(precipitationDensity: v.clamp(0.0, 1.0)),
                   recordUndo: false,
@@ -1059,7 +1075,7 @@ class _VVBiomesTabState extends State<VVBiomesTab> {
         VVSectionCard(
           key: const ValueKey('biomes_adv_section'),
           title: 'Advanced',
-          accent: _accent,
+          accent: accent,
           collapsible: true,
           initiallyExpanded: false,
           children: [
@@ -1133,16 +1149,17 @@ class _OverrideStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isOverridden ? accent : Colors.white38;
+    final c = WinterColors.of(context);
+    final color = isOverridden ? accent : c.textMuted;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         color: isOverridden
             ? accent.withValues(alpha: 0.16)
-            : Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(5),
+            : c.textPrimary.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: isOverridden ? accent.withValues(alpha: 0.5) : kVVBorder,
+          color: isOverridden ? accent.withValues(alpha: 0.5) : c.border,
         ),
       ),
       child: Text(
@@ -1172,14 +1189,15 @@ class _BiomeOverrideCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 5),
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       decoration: BoxDecoration(
-        color: kVVSurface.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(11),
+        color: c.surfaceSolid.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isOverridden ? accent.withValues(alpha: 0.45) : kVVBorder,
+          color: isOverridden ? accent.withValues(alpha: 0.45) : c.border,
         ),
       ),
       child: Column(
@@ -1191,7 +1209,7 @@ class _BiomeOverrideCard extends StatelessWidget {
               const Spacer(),
               if (isOverridden)
                 InkWell(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(8),
                   onTap: onClear,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -1199,23 +1217,23 @@ class _BiomeOverrideCard extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: kVVCard,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: kVVBorder),
+                      color: c.cardElevated,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: c.border),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           Icons.close_rounded,
                           size: 12,
-                          color: Colors.white70,
+                          color: c.textSecondary,
                         ),
-                        SizedBox(width: 3),
+                        const SizedBox(width: 3),
                         Text(
                           'Clear',
                           style: TextStyle(
-                            color: Colors.white70,
+                            color: c.textSecondary,
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
                           ),
@@ -1269,6 +1287,7 @@ class _CopyFromBiomeDialogState extends State<_CopyFromBiomeDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
     final groupMap = widget.config.biomeOverrides.groupOverrides;
     final biomeMap = widget.config.biomeOverrides.biomeOverrides;
     final q = _query.trim().toLowerCase();
@@ -1283,17 +1302,17 @@ class _CopyFromBiomeDialogState extends State<_CopyFromBiomeDialog> {
               .toList();
 
     return AlertDialog(
-      backgroundColor: kVVSurface,
+      backgroundColor: c.surfaceSolid,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: kVVBorder, width: 1.4),
+        borderRadius: WinterDecorations.dialogBorderRadius,
+        side: BorderSide(color: c.borderStrong, width: 1.4),
       ),
-      title: const Text(
+      title: Text(
         'Copy Biome Overrides From...',
         style: TextStyle(
-          color: Colors.white,
+          color: c.textPrimary,
           fontSize: 15.5,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         ),
       ),
       content: SizedBox(
@@ -1314,27 +1333,24 @@ class _CopyFromBiomeDialogState extends State<_CopyFromBiomeDialog> {
             if (_tab == 1) ...[
               const SizedBox(height: 6),
               TextField(
-                style: const TextStyle(color: Colors.white, fontSize: 12.5),
+                style: TextStyle(color: c.textPrimary, fontSize: 12.5),
                 decoration: InputDecoration(
                   hintText: 'Filter biomes...',
-                  hintStyle: const TextStyle(
-                    color: Colors.white38,
-                    fontSize: 12,
-                  ),
-                  prefixIcon: const Icon(
+                  hintStyle: TextStyle(color: c.textMuted, fontSize: 12),
+                  prefixIcon: Icon(
                     Icons.search_rounded,
                     size: 17,
-                    color: Colors.white54,
+                    color: c.textSecondary,
                   ),
                   isDense: true,
                   filled: true,
-                  fillColor: kVVBackground,
+                  fillColor: c.backgroundDeep,
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: kVVBorder),
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: c.border),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(color: widget.accent),
                   ),
                 ),
@@ -1345,15 +1361,15 @@ class _CopyFromBiomeDialogState extends State<_CopyFromBiomeDialog> {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  color: kVVBackground,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: kVVBorder),
+                  color: c.backgroundDeep,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: c.border),
                 ),
                 child: _tab == 0
                     ? ListView.separated(
                         itemCount: BiomeGroup.values.length,
                         separatorBuilder: (_, _) =>
-                            const Divider(height: 1, color: kVVBorder),
+                            Divider(height: 1, color: c.divider),
                         itemBuilder: (ctx, i) {
                           final g = BiomeGroup.values[i];
                           final ov =
@@ -1362,8 +1378,8 @@ class _CopyFromBiomeDialogState extends State<_CopyFromBiomeDialog> {
                             dense: true,
                             title: Text(
                               g.displayName,
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: c.textPrimary,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -1381,7 +1397,7 @@ class _CopyFromBiomeDialogState extends State<_CopyFromBiomeDialog> {
                     : ListView.separated(
                         itemCount: biomes.length,
                         separatorBuilder: (_, _) =>
-                            const Divider(height: 1, color: kVVBorder),
+                            Divider(height: 1, color: c.divider),
                         itemBuilder: (ctx, i) {
                           final b = biomes[i];
                           final hasCustom = !(biomeMap[b.id]?.isEmpty ?? true);
@@ -1389,17 +1405,17 @@ class _CopyFromBiomeDialogState extends State<_CopyFromBiomeDialog> {
                             dense: true,
                             title: Text(
                               b.displayName,
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: c.textPrimary,
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             subtitle: Text(
                               b.id,
-                              style: const TextStyle(
-                                color: Colors.white38,
-                                fontFamily: 'monospace',
+                              style: WinterTheme.codeStyle(
+                                context,
+                                color: c.textMuted,
                                 fontSize: 10.5,
                               ),
                             ),
@@ -1422,7 +1438,7 @@ class _CopyFromBiomeDialogState extends State<_CopyFromBiomeDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+          child: Text('Cancel', style: TextStyle(color: c.textSecondary)),
         ),
       ],
     );
@@ -1445,8 +1461,6 @@ class VVSurfaceTab extends StatelessWidget {
     required this.onConfigChanged,
   });
 
-  static Color get _accent => kVVPrimary;
-
   VVShaderConfig get _latestConfig => configListenable?.value ?? config;
 
   void _updateSurface(SurfaceConfig next, {required bool recordUndo}) {
@@ -1458,6 +1472,8 @@ class VVSurfaceTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final accent = c.primary;
     final s = config.surface;
     final shininess = s.shininess;
 
@@ -1475,7 +1491,7 @@ class VVSurfaceTab extends StatelessWidget {
         // Simple: Global Surface Shininess
         VVSectionCard(
           title: 'Surface Finish',
-          accent: _accent,
+          accent: accent,
           children: [
             VVLabeledSlider(
               label: 'Global Surface Shininess',
@@ -1486,7 +1502,7 @@ class VVSurfaceTab extends StatelessWidget {
               max: 1.0,
               divisions: 100,
               decimals: 2,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) {
                 final cur = _latestConfig.surface;
                 _updateSurface(
@@ -1516,13 +1532,13 @@ class VVSurfaceTab extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
               decoration: BoxDecoration(
-                color: kVVSurface,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: kVVBorder),
+                color: c.surfaceSolid,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: c.border),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.layers_rounded, size: 16, color: _accent),
+                  Icon(Icons.layers_rounded, size: 16, color: accent),
                   const SizedBox(width: 8),
                   Expanded(
                     child: VVScopedConfigBuilder(
@@ -1532,9 +1548,9 @@ class VVSurfaceTab extends StatelessWidget {
                         final ls = liveCfg.surface;
                         return Text(
                           'Roughness: ${ls.roughness} / 255  ·  MERS [${ls.metalness}, ${ls.emissive}, ${ls.roughness}, ${ls.subsurface}]',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontFamily: 'monospace',
+                          style: WinterTheme.codeStyle(
+                            context,
+                            color: c.textSecondary,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                           ),
@@ -1553,7 +1569,7 @@ class VVSurfaceTab extends StatelessWidget {
         VVSectionCard(
           key: const ValueKey('surface_adv_section'),
           title: 'Advanced',
-          accent: _accent,
+          accent: accent,
           collapsible: true,
           initiallyExpanded: false,
           children: [
@@ -1566,7 +1582,7 @@ class VVSurfaceTab extends StatelessWidget {
               max: 255,
               divisions: 255,
               decimals: 0,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) => _updateSurface(
                 _latestConfig.surface.copyWith(
                   metalness: v.round().clamp(0, 255),
@@ -1589,7 +1605,7 @@ class VVSurfaceTab extends StatelessWidget {
               max: 255,
               divisions: 255,
               decimals: 0,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) => _updateSurface(
                 _latestConfig.surface.copyWith(
                   emissive: v.round().clamp(0, 255),
@@ -1612,7 +1628,7 @@ class VVSurfaceTab extends StatelessWidget {
               max: 255,
               divisions: 255,
               decimals: 0,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) => _updateSurface(
                 _latestConfig.surface.copyWith(
                   roughness: v.round().clamp(0, 255),
@@ -1635,7 +1651,7 @@ class VVSurfaceTab extends StatelessWidget {
               max: 255,
               divisions: 255,
               decimals: 0,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) => _updateSurface(
                 _latestConfig.surface.copyWith(
                   subsurface: v.round().clamp(0, 255),
@@ -1672,8 +1688,6 @@ class VVPerformanceTab extends StatelessWidget {
     this.configListenable,
     required this.onConfigChanged,
   });
-
-  static Color get _accent => kVVPrimary;
 
   VVShaderConfig get _latestConfig => configListenable?.value ?? config;
 
@@ -1713,6 +1727,8 @@ class VVPerformanceTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final accent = c.primary;
     final perf = config.performance;
     final score = computePerformanceScore(config);
     final scoreColor = _scoreColor(score.scoreLabel);
@@ -1744,22 +1760,22 @@ class VVPerformanceTab extends StatelessWidget {
                 message: score.breakdown.tooltipText,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1E2024),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white24),
+                  color: c.surfaceSolid,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: c.borderStrong),
                 ),
-                textStyle: const TextStyle(
-                  color: Colors.white,
+                textStyle: WinterTheme.codeStyle(
+                  context,
+                  color: c.textPrimary,
                   fontSize: 11.5,
                   height: 1.4,
-                  fontFamily: 'monospace',
                 ),
-                child: const Padding(
-                  padding: EdgeInsets.only(right: 6),
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 6),
                   child: Icon(
                     Icons.help_outline_rounded,
                     size: 16,
-                    color: Colors.white60,
+                    color: c.textSecondary,
                   ),
                 ),
               ),
@@ -1787,9 +1803,9 @@ class VVPerformanceTab extends StatelessWidget {
               children: [
                 Text(
                   'Load: ${score.numericScore} / 100',
-                  style: TextStyle(
+                  style: WinterTheme.codeStyle(
+                    context,
                     color: scoreColor,
-                    fontFamily: 'monospace',
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1797,9 +1813,9 @@ class VVPerformanceTab extends StatelessWidget {
                 const Spacer(),
                 Text(
                   'Point Lights: ${score.pointLightsCount} / ${LightingConfig.totalPointLightBlocks}',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontFamily: 'monospace',
+                  style: WinterTheme.codeStyle(
+                    context,
+                    color: c.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1812,7 +1828,7 @@ class VVPerformanceTab extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: (score.numericScore / 100.0).clamp(0.0, 1.0),
                 minHeight: 9,
-                backgroundColor: kVVSurface,
+                backgroundColor: c.surfaceSolid,
                 valueColor: AlwaysStoppedAnimation<Color>(scoreColor),
               ),
             ),
@@ -1822,11 +1838,9 @@ class VVPerformanceTab extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFBBF24).withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(
-                    color: const Color(0xFFFBBF24).withValues(alpha: 0.4),
-                  ),
+                  color: c.warning.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: c.warning.withValues(alpha: 0.45)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1837,17 +1851,17 @@ class VVPerformanceTab extends StatelessWidget {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.warning_amber_rounded,
                                 size: 14,
-                                color: Color(0xFFFBBF24),
+                                color: c.warning,
                               ),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
                                   w,
-                                  style: const TextStyle(
-                                    color: Colors.white70,
+                                  style: TextStyle(
+                                    color: c.textSecondary,
                                     fontSize: 11.5,
                                     height: 1.25,
                                   ),
@@ -1868,14 +1882,14 @@ class VVPerformanceTab extends StatelessWidget {
         // 2. 4 Tier Cards (TierProfile.all)
         VVSectionCard(
           title: 'Quality Tiers',
-          accent: _accent,
+          accent: accent,
           children: TierProfile.all.map((baseProfile) {
             final profile = TierProfile.forTier(baseProfile.tier, perf);
             final bool isActive = perf.activeTier == profile.tier;
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: InkWell(
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(12),
                 onTap: () =>
                     _updatePerf(perf.copyWith(activeTier: profile.tier)),
                 child: AnimatedContainer(
@@ -1883,11 +1897,11 @@ class VVPerformanceTab extends StatelessWidget {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: isActive
-                        ? _accent.withValues(alpha: 0.12)
-                        : kVVSurface,
-                    borderRadius: BorderRadius.circular(11),
+                        ? accent.withValues(alpha: 0.14)
+                        : c.surfaceSolid,
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: isActive ? _accent : kVVBorder,
+                      color: isActive ? accent : c.border,
                       width: isActive ? 1.5 : 1.0,
                     ),
                   ),
@@ -1901,14 +1915,14 @@ class VVPerformanceTab extends StatelessWidget {
                                 ? Icons.radio_button_checked_rounded
                                 : Icons.radio_button_off_rounded,
                             size: 18,
-                            color: isActive ? _accent : Colors.white38,
+                            color: isActive ? accent : c.textMuted,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               profile.displayName,
                               style: TextStyle(
-                                color: isActive ? _accent : Colors.white,
+                                color: isActive ? accent : c.textPrimary,
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -1921,16 +1935,16 @@ class VVPerformanceTab extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: _accent.withValues(alpha: 0.2),
+                                color: accent.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(5),
                                 border: Border.all(
-                                  color: _accent.withValues(alpha: 0.6),
+                                  color: accent.withValues(alpha: 0.6),
                                 ),
                               ),
                               child: Text(
                                 'ROOT TIER',
                                 style: TextStyle(
-                                  color: _accent,
+                                  color: accent,
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -1996,14 +2010,14 @@ class VVPerformanceTab extends StatelessWidget {
         // 3. Subpack Toggles
         VVSectionCard(
           title: 'Subpack Options',
-          accent: _accent,
+          accent: accent,
           children: [
             VVSwitchRow(
               label: 'Export all 4 tiers as subpacks',
               tooltip:
                   'Writes subpacks/low, medium, high, and ultra in manifest.json.',
               value: perf.exportAllTiers,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) => _updatePerf(perf.copyWith(exportAllTiers: v)),
             ),
             VVSwitchRow(
@@ -2011,7 +2025,7 @@ class VVPerformanceTab extends StatelessWidget {
               tooltip:
                   'Adds subpacks/lite blending saturation, contrast, and volumetric fog 40% toward neutral. (Style choice, not hardware tier).',
               value: perf.styleIntensityLite,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) =>
                   _updatePerf(perf.copyWith(styleIntensityLite: v)),
             ),
@@ -2020,20 +2034,20 @@ class VVPerformanceTab extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: _accent.withValues(alpha: 0.08),
+                color: accent.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: _accent.withValues(alpha: 0.35)),
+                border: Border.all(color: accent.withValues(alpha: 0.35)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline_rounded, size: 18, color: _accent),
+                  Icon(Icons.info_outline_rounded, size: 18, color: accent),
                   const SizedBox(width: 9),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Minecraft auto-selects the subpack based on available device RAM. You can override it with the gear icon in Global Resources.',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: c.textPrimary,
                         fontSize: 12,
                         height: 1.35,
                       ),
@@ -2050,7 +2064,7 @@ class VVPerformanceTab extends StatelessWidget {
         VVSectionCard(
           key: const ValueKey('perf_adv_section'),
           title: 'Advanced',
-          accent: _accent,
+          accent: accent,
           collapsible: true,
           initiallyExpanded: false,
           children: [
@@ -2062,7 +2076,7 @@ class VVPerformanceTab extends StatelessWidget {
               max: 30,
               divisions: 29,
               decimals: 0,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) => _updatePerf(
                 _latestConfig.performance.copyWith(
                   octavesLow: v.round().clamp(1, 30),
@@ -2085,7 +2099,7 @@ class VVPerformanceTab extends StatelessWidget {
               max: 30,
               divisions: 29,
               decimals: 0,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) => _updatePerf(
                 _latestConfig.performance.copyWith(
                   octavesMedium: v.round().clamp(1, 30),
@@ -2108,7 +2122,7 @@ class VVPerformanceTab extends StatelessWidget {
               max: 30,
               divisions: 29,
               decimals: 0,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) => _updatePerf(
                 _latestConfig.performance.copyWith(
                   octavesHigh: v.round().clamp(1, 30),
@@ -2131,7 +2145,7 @@ class VVPerformanceTab extends StatelessWidget {
               max: 30,
               divisions: 29,
               decimals: 0,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) => _updatePerf(
                 _latestConfig.performance.copyWith(
                   octavesUltra: v.round().clamp(1, 30),
@@ -2153,7 +2167,7 @@ class VVPerformanceTab extends StatelessWidget {
               min: 1,
               max: 1024,
               decimals: 0,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) => _updatePerf(
                 _latestConfig.performance.copyWith(
                   texelLow: v.round().clamp(1, 1024),
@@ -2174,7 +2188,7 @@ class VVPerformanceTab extends StatelessWidget {
               min: 1,
               max: 1024,
               decimals: 0,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) => _updatePerf(
                 _latestConfig.performance.copyWith(
                   texelMedium: v.round().clamp(1, 1024),
@@ -2195,7 +2209,7 @@ class VVPerformanceTab extends StatelessWidget {
               min: 1,
               max: 1024,
               decimals: 0,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) => _updatePerf(
                 _latestConfig.performance.copyWith(
                   texelHigh: v.round().clamp(1, 1024),
@@ -2216,7 +2230,7 @@ class VVPerformanceTab extends StatelessWidget {
               min: 1,
               max: 1024,
               decimals: 0,
-              accent: _accent,
+              accent: accent,
               onChanged: (v) => _updatePerf(
                 _latestConfig.performance.copyWith(
                   texelUltra: v.round().clamp(1, 1024),
@@ -2246,12 +2260,13 @@ class _TierSpecChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: kVVCard,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: kVVBorder),
+        color: c.cardElevated,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: c.border),
       ),
       child: RichText(
         text: TextSpan(
@@ -2259,13 +2274,14 @@ class _TierSpecChip extends StatelessWidget {
           children: [
             TextSpan(
               text: '$label: ',
-              style: const TextStyle(color: Colors.white54),
+              style: TextStyle(color: c.textSecondary),
             ),
             TextSpan(
               text: value,
-              style: const TextStyle(
-                color: Colors.white,
-                fontFamily: 'monospace',
+              style: WinterTheme.codeStyle(
+                context,
+                color: c.textPrimary,
+                fontSize: 10.5,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -2315,8 +2331,6 @@ class VVExportTab extends StatefulWidget {
 }
 
 class _VVExportTabState extends State<VVExportTab> {
-  static Color get _accent => kVVPrimary;
-
   late final TextEditingController _nameController;
   late final TextEditingController _descController;
 
@@ -2357,273 +2371,319 @@ class _VVExportTabState extends State<VVExportTab> {
     super.dispose();
   }
 
+  String _buildCodePreviewSnippet(VVShaderConfig cfg) {
+    final s = cfg.surface;
+    final p = cfg.performance;
+    return '// Vibrant Visuals Export Preview\n'
+        '{\n'
+        '  "pack_name": "${cfg.packName}",\n'
+        '  "namespace": "${cfg.packSlug}",\n'
+        '  "active_mood": "${cfg.activeMood}",\n'
+        '  "tier": "${p.activeTier.name}",\n'
+        '  "mers_fallback": [${s.metalness}, ${s.emissive}, ${s.roughness}, ${s.subsurface}],\n'
+        '  "waves_enabled": ${cfg.waterGlobal.wavesEnabled},\n'
+        '  "caustics_enabled": ${cfg.waterGlobal.causticsEnabled}\n'
+        '}';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final accent = c.primary;
     final cfg = widget.config;
     final report = widget.validationReport;
     final bytes = widget.generatedPackBytes;
 
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        VVScopedConfigBuilder(
-          fallback: cfg,
-          listenable: widget.configListenable,
-          builder: (_, liveCfg) {
-            final vListenable = widget.validationListenable;
-            if (vListenable == null) {
-              return VVExportPreviewBanner(
-                packIconBytes: widget.packIconBytes,
-                packName: liveCfg.packName,
-                version: liveCfg.packVersion,
-                isValid: report.isValid,
-                fileSizeInBytes: bytes?.length,
-              );
-            }
-            return ValueListenableBuilder<ValidationReport>(
-              valueListenable: vListenable,
-              builder: (_, liveReport, _) => VVExportPreviewBanner(
-                packIconBytes: widget.packIconBytes,
-                packName: liveCfg.packName,
-                version: liveCfg.packVersion,
-                isValid: liveReport.isValid,
-                fileSizeInBytes: bytes?.length,
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 12),
-
-        // 1. Pack Identity Card
-        VVSectionCard(
-          title: 'Pack Identity',
-          accent: _accent,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Column(
-                  children: [
-                    Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: kVVSurface,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: _accent.withValues(alpha: 0.6),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8.5),
-                        child: widget.packIconBytes.isEmpty
-                            ? Icon(
-                                Icons.image_outlined,
-                                color: _accent.withValues(alpha: 0.7),
-                                size: 28,
-                              )
-                            : Image.memory(
-                                widget.packIconBytes,
-                                width: 64,
-                                height: 64,
-                                cacheWidth: 192,
-                                cacheHeight: 192,
-                                fit: BoxFit.cover,
-                                filterQuality: FilterQuality.none,
-                                errorBuilder: (_, _, _) => Icon(
-                                  Icons.broken_image_outlined,
-                                  color: Colors.white38,
-                                  size: 26,
-                                ),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    OutlinedButton(
-                      onPressed: widget.onPickIcon,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: _accent,
-                        backgroundColor: kVVSurface,
-                        side: BorderSide(color: _accent.withValues(alpha: 0.5)),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 5,
-                        ),
-                        minimumSize: const Size(0, 28),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        textStyle: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(7),
-                        ),
-                      ),
-                      child: const Text('Choose Icon'),
-                    ),
-                  ],
+    return Scrollbar(
+      child: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          VVScopedConfigBuilder(
+            fallback: cfg,
+            listenable: widget.configListenable,
+            builder: (_, liveCfg) {
+              final vListenable = widget.validationListenable;
+              if (vListenable == null) {
+                return VVExportPreviewBanner(
+                  packIconBytes: widget.packIconBytes,
+                  packName: liveCfg.packName,
+                  version: liveCfg.packVersion,
+                  isValid: report.isValid,
+                  fileSizeInBytes: bytes?.length,
+                );
+              }
+              return ValueListenableBuilder<ValidationReport>(
+                valueListenable: vListenable,
+                builder: (_, liveReport, _) => VVExportPreviewBanner(
+                  packIconBytes: widget.packIconBytes,
+                  packName: liveCfg.packName,
+                  version: liveCfg.packVersion,
+                  isValid: liveReport.isValid,
+                  fileSizeInBytes: bytes?.length,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+
+          // 1. Pack Identity Card
+          VVSectionCard(
+            title: 'Pack Identity',
+            accent: accent,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Column(
                     children: [
-                      TextFormField(
-                        controller: _nameController,
-                        keyboardType: TextInputType.text,
-                        textInputAction: TextInputAction.done,
-                        enableInteractiveSelection: true,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        decoration: InputDecoration(
-                          labelText: 'Pack Name',
-                          labelStyle: const TextStyle(
-                            color: Colors.white54,
-                            fontSize: 12,
-                          ),
-                          isDense: true,
-                          filled: true,
-                          fillColor: kVVSurface,
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(9),
-                            borderSide: const BorderSide(color: kVVBorder),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(9),
-                            borderSide: BorderSide(color: _accent),
-                          ),
-                        ),
-                        onChanged: (v) =>
-                            widget.onConfigChanged(cfg.copyWith(packName: v)),
-                      ),
-                      const SizedBox(height: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
+                        width: 64,
+                        height: 64,
                         decoration: BoxDecoration(
-                          color: kVVSurface,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: kVVBorder),
+                          color: c.surfaceSolid,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: accent.withValues(alpha: 0.6),
+                            width: 1.5,
+                          ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text(
-                              'Namespace: ',
-                              style: TextStyle(
-                                color: Colors.white54,
-                                fontSize: 11,
-                              ),
-                            ),
-                            Flexible(
-                              child: Text(
-                                '${cfg.packSlug}:',
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: _accent,
-                                  fontFamily: 'monospace',
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10.5),
+                          child: widget.packIconBytes.isEmpty
+                              ? Icon(
+                                  Icons.image_outlined,
+                                  color: accent.withValues(alpha: 0.7),
+                                  size: 28,
+                                )
+                              : Image.memory(
+                                  widget.packIconBytes,
+                                  width: 64,
+                                  height: 64,
+                                  cacheWidth: 192,
+                                  cacheHeight: 192,
+                                  fit: BoxFit.cover,
+                                  filterQuality: FilterQuality.none,
+                                  errorBuilder: (_, _, _) => Icon(
+                                    Icons.broken_image_outlined,
+                                    color: c.textMuted,
+                                    size: 26,
+                                  ),
                                 ),
-                              ),
-                            ),
-                          ],
                         ),
+                      ),
+                      const SizedBox(height: 6),
+                      OutlinedButton(
+                        onPressed: widget.onPickIcon,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: accent,
+                          backgroundColor: c.surfaceSolid,
+                          side: BorderSide(
+                            color: accent.withValues(alpha: 0.5),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 5,
+                          ),
+                          minimumSize: const Size(0, 32),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          textStyle: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: const Text('Choose Icon'),
                       ),
                     ],
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _descController,
-              maxLines: 2,
-              style: const TextStyle(color: Colors.white, fontSize: 12.5),
-              decoration: InputDecoration(
-                labelText: 'Pack Description',
-                labelStyle: const TextStyle(
-                  color: Colors.white54,
-                  fontSize: 12,
-                ),
-                isDense: true,
-                filled: true,
-                fillColor: kVVSurface,
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(9),
-                  borderSide: const BorderSide(color: kVVBorder),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(9),
-                  borderSide: BorderSide(color: _accent),
-                ),
-              ),
-              onChanged: (v) =>
-                  widget.onConfigChanged(cfg.copyWith(packDescription: v)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-
-        // 2. Activation in Minecraft Card
-        VVSectionCard(
-          title: 'How to Activate in Minecraft',
-          accent: _accent,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: kVVSurface,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: kVVBorder),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _activationStep(
-                    number: '1',
-                    title: 'Enable Vibrant Visuals Mode',
-                    body:
-                        'Go to Settings > Video > Graphics Mode > Vibrant Visuals. Note: It is greyed out if any active pack does not support VV.',
-                  ),
-                  const SizedBox(height: 10),
-                  _activationStep(
-                    number: '2',
-                    title: 'Top of Global Resources',
-                    body:
-                        'Put this pack at the top of your Global Resources list so its Vibrant Visuals configurations take precedence.',
-                  ),
-                  const SizedBox(height: 10),
-                  _activationStep(
-                    number: '3',
-                    title: 'Low-End Devices',
-                    body:
-                        'On lower-end or mobile devices, select "Favor Performance" in Video settings or choose Low/Medium quality mode.',
-                  ),
-                  const SizedBox(height: 10),
-                  _activationStep(
-                    number: '4',
-                    title: 'Subpack RAM Auto-Selection',
-                    body:
-                        'Minecraft auto-selects the subpack based on available device RAM. You can override it with the gear icon in Global Resources.',
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextFormField(
+                          controller: _nameController,
+                          keyboardType: TextInputType.text,
+                          textInputAction: TextInputAction.done,
+                          enableInteractiveSelection: true,
+                          style: TextStyle(
+                            color: c.textPrimary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: 'Pack Name',
+                            labelStyle: TextStyle(
+                              color: c.textSecondary,
+                              fontSize: 12,
+                            ),
+                            isDense: true,
+                            filled: true,
+                            fillColor: c.surfaceSolid,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(color: c.border),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(color: accent),
+                            ),
+                          ),
+                          onChanged: (v) =>
+                              widget.onConfigChanged(cfg.copyWith(packName: v)),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.surfaceSolid,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: c.border),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Namespace: ',
+                                style: TextStyle(
+                                  color: c.textSecondary,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              Flexible(
+                                child: Text(
+                                  '${cfg.packSlug}:',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: WinterTheme.codeStyle(
+                                    context,
+                                    color: accent,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-      ],
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _descController,
+                maxLines: 2,
+                style: TextStyle(color: c.textPrimary, fontSize: 12.5),
+                decoration: InputDecoration(
+                  labelText: 'Pack Description',
+                  labelStyle: TextStyle(color: c.textSecondary, fontSize: 12),
+                  isDense: true,
+                  filled: true,
+                  fillColor: c.surfaceSolid,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: c.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: accent),
+                  ),
+                ),
+                onChanged: (v) =>
+                    widget.onConfigChanged(cfg.copyWith(packDescription: v)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // 2. Activation in Minecraft Card
+          VVSectionCard(
+            title: 'How to Activate in Minecraft',
+            accent: accent,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: c.surfaceSolid,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: c.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _activationStep(
+                      colors: c,
+                      accent: accent,
+                      number: '1',
+                      title: 'Enable Vibrant Visuals Mode',
+                      body:
+                          'Go to Settings > Video > Graphics Mode > Vibrant Visuals. Note: It is greyed out if any active pack does not support VV.',
+                    ),
+                    const SizedBox(height: 10),
+                    _activationStep(
+                      colors: c,
+                      accent: accent,
+                      number: '2',
+                      title: 'Top of Global Resources',
+                      body:
+                          'Put this pack at the top of your Global Resources list so its Vibrant Visuals configurations take precedence.',
+                    ),
+                    const SizedBox(height: 10),
+                    _activationStep(
+                      colors: c,
+                      accent: accent,
+                      number: '3',
+                      title: 'Low-End Devices',
+                      body:
+                          'On lower-end or mobile devices, select "Favor Performance" in Video settings or choose Low/Medium quality mode.',
+                    ),
+                    const SizedBox(height: 10),
+                    _activationStep(
+                      colors: c,
+                      accent: accent,
+                      number: '4',
+                      title: 'Subpack RAM Auto-Selection',
+                      body:
+                          'Minecraft auto-selects the subpack based on available device RAM. You can override it with the gear icon in Global Resources.',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // 3. Collapsible Shader Config Code Preview (Winter Code Palette)
+          VVSectionCard(
+            title: 'Shader Config Code Preview',
+            accent: c.isWinter ? c.iceHighlight : accent,
+            collapsible: true,
+            initiallyExpanded: false,
+            children: [
+              VVScopedConfigBuilder(
+                fallback: cfg,
+                listenable: widget.configListenable,
+                builder: (_, liveCfg) => WinterCodePreview(
+                  code: _buildCodePreviewSnippet(liveCfg),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+        ],
+      ),
     );
   }
 
   Widget _activationStep({
+    required WinterColors colors,
+    required Color accent,
     required String number,
     required String title,
     required String body,
@@ -2636,14 +2696,14 @@ class _VVExportTabState extends State<VVExportTab> {
           height: 22,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: _accent.withValues(alpha: 0.2),
+            color: accent.withValues(alpha: 0.2),
             shape: BoxShape.circle,
-            border: Border.all(color: _accent.withValues(alpha: 0.6)),
+            border: Border.all(color: accent.withValues(alpha: 0.6)),
           ),
           child: Text(
             number,
             style: TextStyle(
-              color: _accent,
+              color: accent,
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
@@ -2656,8 +2716,8 @@ class _VVExportTabState extends State<VVExportTab> {
             children: [
               Text(
                 title,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: colors.textPrimary,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -2665,8 +2725,8 @@ class _VVExportTabState extends State<VVExportTab> {
               const SizedBox(height: 2),
               Text(
                 body,
-                style: const TextStyle(
-                  color: Colors.white70,
+                style: TextStyle(
+                  color: colors.textSecondary,
                   fontSize: 11,
                   height: 1.35,
                 ),

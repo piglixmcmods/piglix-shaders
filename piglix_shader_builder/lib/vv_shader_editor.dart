@@ -15,6 +15,8 @@ import 'my_shaders_screen.dart';
 import 'piglix_logo_data.dart';
 import 'preview_motion_controller.dart';
 import 'shader_presets.dart';
+import 'theme/winter/winter.dart';
+import 'theme_controller.dart';
 import 'vv_biomes.dart';
 import 'vv_config.dart';
 import 'vv_draft_store.dart';
@@ -229,6 +231,7 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
 
   @override
   void dispose() {
+    AppThemeController.setShaderBusy(false);
     WidgetsBinding.instance.removeObserver(this);
     _tabController.animation?.removeListener(_syncTabMotionState);
     _draftSaveTimer?.cancel();
@@ -356,24 +359,25 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
 
   void _snack(String msg, {bool isError = false}) {
     if (!mounted) return;
+    final c = WinterColors.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           msg,
-          style: const TextStyle(
-            color: Color(0xFFF2EFE9),
+          style: TextStyle(
+            color: c.textPrimary,
             fontWeight: FontWeight.w700,
             fontSize: 13,
           ),
         ),
         backgroundColor: isError
-            ? const Color(0xFF5D1E1E)
-            : const Color(0xFF262422),
+            ? c.error.withValues(alpha: 0.22)
+            : c.surfaceSolid,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: isError ? const Color(0xFFE57373) : const Color(0xFF5A524A),
+            color: isError ? c.error : c.borderStrong,
             width: 1.5,
           ),
         ),
@@ -408,7 +412,7 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
   }
 
   void _showRenameDialog() {
-    showDialog<void>(
+    showWinterDialog<void>(
       context: context,
       builder: (ctx) => _RenameShaderDialog(
         initialName: _config.packName,
@@ -441,7 +445,7 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
     final effectiveIcon =
         _activeLogoBytes ?? widget.uploadedLogoBytes ?? kPiglixLogoBytes;
 
-    final result = await showDialog<bool>(
+    final result = await showWinterDialog<bool>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.78),
       builder: (ctx) => _DiscardEditsDialog(
@@ -472,13 +476,15 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
     }
 
     _isCompiling = true;
-    showDialog<void>(
+    AppThemeController.setShaderBusy(true);
+    showWinterDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) =>
           VVCompileProgressDialog(onCompile: (p, s) => _doCompile(p, s)),
     ).whenComplete(() {
       _isCompiling = false;
+      AppThemeController.setShaderBusy(false);
     });
   }
 
@@ -660,9 +666,39 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
 
   @override
   Widget build(BuildContext context) {
-    const accent = kVVPrimary;
+    final c = WinterColors.of(context);
+    final accent = c.primary;
     final effectiveIcon =
         _activeLogoBytes ?? widget.uploadedLogoBytes ?? kPiglixLogoBytes;
+
+    Widget wrapBox(
+      Widget child, {
+      double radius = 10,
+      Color? borderColor,
+      Color? fillColor,
+    }) {
+      if (c.isWinter) {
+        return Container(
+          decoration: BoxDecoration(
+            color: fillColor ?? c.card,
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(
+              color: borderColor ?? c.border,
+              width: 1.1,
+            ),
+          ),
+          child: child,
+        );
+      }
+      return VVPixelBox(
+        fillColor: fillColor ?? c.card,
+        borderColor: borderColor ?? c.border,
+        borderWidth: 1.2,
+        step: 2.0,
+        hasShadow: false,
+        child: child,
+      );
+    }
 
     return PopScope(
       canPop: false,
@@ -672,9 +708,17 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
         if (ok && context.mounted) Navigator.pop(context);
       },
       child: Scaffold(
-        backgroundColor: kVVBackground,
+        backgroundColor: c.backgroundDeep,
         appBar: AppBar(
-          backgroundColor: kVVSurface,
+          backgroundColor: Colors.transparent,
+          flexibleSpace: Container(
+            decoration: BoxDecoration(
+              gradient: WinterDecorations.appBarGradient(c),
+              boxShadow: c.isWinter
+                  ? WinterDecorations.appBarBottomGlow(c)
+                  : null,
+            ),
+          ),
           elevation: 0,
           toolbarHeight: 52,
           titleSpacing: 6,
@@ -682,21 +726,16 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
           leading: Padding(
             padding: const EdgeInsets.only(left: 8),
             child: Center(
-              child: VVPixelBox(
-                fillColor: kVVCard,
-                borderColor: kVVBorder,
-                borderWidth: 1.2,
-                step: 2.0,
-                hasShadow: false,
-                child: SizedBox(
+              child: wrapBox(
+                SizedBox(
                   width: 36,
                   height: 36,
                   child: IconButton(
                     key: const Key('vv_home_btn'),
                     tooltip: 'Home',
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.home_rounded,
-                      color: Colors.white,
+                      color: c.textPrimary,
                       size: 18,
                     ),
                     padding: EdgeInsets.zero,
@@ -716,14 +755,8 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
           centerTitle: false,
           title: Row(
             children: [
-              // 1. Pack Image / Icon (Separate VVPixelBox, consistent 36px height)
-              VVPixelBox(
-                fillColor: kVVCard,
-                borderColor: kVVBorder,
-                borderWidth: 1.2,
-                step: 2.0,
-                hasShadow: false,
-                child: SizedBox(
+              wrapBox(
+                SizedBox(
                   width: 36,
                   height: 36,
                   child: GestureDetector(
@@ -738,13 +771,13 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                           height: 26,
                           clipBehavior: Clip.antiAlias,
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(2),
+                            borderRadius: BorderRadius.circular(4),
                             border: Border.all(
                               color:
                                   _activeLogoBytes != null ||
                                       widget.uploadedLogoBytes != null
                                   ? accent
-                                  : kVVBorder,
+                                  : c.border,
                               width: 1.0,
                             ),
                           ),
@@ -762,16 +795,9 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                 ),
               ),
               const SizedBox(width: 6),
-
-              // 2. Shader / Pack Name (Separate VVPixelBox, consistent 36px height & padding)
               Expanded(
-                child: VVPixelBox(
-                  fillColor: kVVCard,
-                  borderColor: kVVBorder,
-                  borderWidth: 1.2,
-                  step: 2.0,
-                  hasShadow: false,
-                  child: SizedBox(
+                child: wrapBox(
+                  SizedBox(
                     height: 36,
                     child: GestureDetector(
                       key: const Key('vv_pack_name_btn'),
@@ -783,13 +809,20 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Row(
                             children: [
+                              if (c.isWinter) ...[
+                                WinterSnowflakeIcon(
+                                  size: 13,
+                                  color: c.accentGold,
+                                ),
+                                const SizedBox(width: 5),
+                              ],
                               Expanded(
                                 child: ValueListenableBuilder<String>(
                                   valueListenable: _packNameNotifier,
                                   builder: (_, name, _) => Text(
                                     name,
-                                    style: const TextStyle(
-                                      color: Colors.white,
+                                    style: TextStyle(
+                                      color: c.textPrimary,
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 0.2,
@@ -802,7 +835,8 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                               const SizedBox(width: 4),
                               Icon(
                                 Icons.edit_rounded,
-                                color: accent.withValues(alpha: 0.8),
+                                color: (c.isWinter ? c.accentGoldText : accent)
+                                    .withValues(alpha: 0.9),
                                 size: 13,
                               ),
                             ],
@@ -823,7 +857,7 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                 children: [
                   SizedBox(
                     width: 32,
-                    height: 32,
+                    height: 36,
                     child: IconButton(
                       key: const Key('vv_undo_btn'),
                       tooltip: 'Undo',
@@ -831,8 +865,8 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                       icon: Icon(
                         Icons.undo_rounded,
                         color: _undoHistory.canUndo
-                            ? Colors.white
-                            : Colors.white24,
+                            ? c.textPrimary
+                            : c.textMuted.withValues(alpha: 0.4),
                         size: 18,
                       ),
                       onPressed: _undoHistory.canUndo ? _undo : null,
@@ -840,7 +874,7 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                   ),
                   SizedBox(
                     width: 32,
-                    height: 32,
+                    height: 36,
                     child: IconButton(
                       key: const Key('vv_redo_btn'),
                       tooltip: 'Redo',
@@ -848,8 +882,8 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                       icon: Icon(
                         Icons.redo_rounded,
                         color: _undoHistory.canRedo
-                            ? Colors.white
-                            : Colors.white24,
+                            ? c.textPrimary
+                            : c.textMuted.withValues(alpha: 0.4),
                         size: 18,
                       ),
                       onPressed: _undoHistory.canRedo ? _redo : null,
@@ -860,14 +894,14 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
             ),
             SizedBox(
               width: 32,
-              height: 32,
+              height: 36,
               child: IconButton(
                 key: const Key('vv_reset_tab_btn'),
                 tooltip: 'Reset current tab',
                 padding: EdgeInsets.zero,
-                icon: const Icon(
+                icon: Icon(
                   Icons.restart_alt_rounded,
-                  color: Colors.white70,
+                  color: c.textSecondary,
                   size: 18,
                 ),
                 onPressed: () => _resetTab(_tabController.index),
@@ -875,13 +909,13 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
             ),
             SizedBox(
               width: 32,
-              height: 32,
+              height: 36,
               child: IconButton(
                 tooltip: 'How to use in Minecraft',
                 padding: EdgeInsets.zero,
-                icon: const Icon(
+                icon: Icon(
                   Icons.help_outline_rounded,
-                  color: Colors.white70,
+                  color: c.isWinter ? c.accentGoldText : c.textSecondary,
                   size: 18,
                 ),
                 onPressed: _showActivationGuide,
@@ -893,15 +927,21 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
             preferredSize: const Size.fromHeight(48),
             child: Container(
               height: 48,
-              decoration: const BoxDecoration(
-                color: kVVSurface,
-                border: Border(bottom: BorderSide(color: kVVBorder)),
+              decoration: BoxDecoration(
+                color: c.surfaceSolid.withValues(alpha: 0.92),
+                border: Border(bottom: BorderSide(color: c.border)),
               ),
               child: TabBar(
                 controller: _tabController,
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
-                indicator: const BoxDecoration(),
+                indicator: c.isWinter
+                    ? WinterCandyCaneIndicator(
+                        primaryColor: c.primary,
+                        stripeColor: const Color(0xFFF4F9FF),
+                        thickness: 3.0,
+                      )
+                    : const BoxDecoration(),
                 indicatorWeight: 0.1,
                 dividerColor: Colors.transparent,
                 padding: const EdgeInsets.symmetric(
@@ -919,11 +959,43 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                       valueListenable: _tabIndexNotifier,
                       builder: (_, selectedIdx, _) {
                         final isSel = selectedIdx == idx;
+                        if (c.isWinter) {
+                          return Container(
+                            height: 34,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              color: isSel
+                                  ? c.primary.withValues(alpha: 0.24)
+                                  : c.cardElevated,
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(
+                                color: isSel ? c.primary : c.border,
+                                width: isSel ? 1.4 : 1.0,
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(
+                                meta.label,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  color: isSel ? c.textPrimary : c.textSecondary,
+                                  fontSize: 12.5,
+                                  fontWeight: isSel
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+
                         return VVPixelBox(
                           fillColor: isSel
-                              ? kVVPrimary.withValues(alpha: 0.22)
-                              : kVVCard,
-                          borderColor: isSel ? kVVPrimary : kVVBorder,
+                              ? accent.withValues(alpha: 0.22)
+                              : c.card,
+                          borderColor: isSel ? accent : c.border,
                           borderWidth: isSel ? 1.6 : 1.1,
                           step: 2.5,
                           hasShadow: isSel,
@@ -937,9 +1009,7 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                                 maxLines: 1,
                                 softWrap: false,
                                 style: TextStyle(
-                                  color: isSel
-                                      ? Colors.white
-                                      : const Color(0xFFCBD5E1),
+                                  color: isSel ? c.textPrimary : c.textSecondary,
                                   fontSize: 12.5,
                                   fontWeight: isSel
                                       ? FontWeight.w800
@@ -958,10 +1028,14 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
             ),
           ),
         ),
-        body: PreviewMotionScope(
-          controller: _motionController,
-          child: TabBarView(
-            controller: _tabController,
+        body: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: WinterDecorations.backgroundGradient(c),
+          ),
+          child: PreviewMotionScope(
+            controller: _motionController,
+            child: TabBarView(
+              controller: _tabController,
             children: [
               PreviewMotionTabScope(
                 tabIndex: 0,
@@ -1078,12 +1152,44 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
             ],
           ),
         ),
-        bottomNavigationBar: _buildBottomBar(accent),
+        ),
+        bottomNavigationBar: _buildBottomBar(c, accent),
       ),
     );
   }
 
-  Widget _buildBottomBar(Color accent) {
+  Widget _buildBottomBar(WinterColors c, Color accent) {
+    Widget wrapAction(
+      Widget child, {
+      required VoidCallback? onTap,
+      double radius = 14,
+    }) {
+      if (c.isWinter) {
+        return WinterPressButton(
+          onTap: onTap,
+          height: 48,
+          radius: radius,
+          isPrimary: false,
+          fillColor: c.card,
+          borderColor: c.borderStrong,
+          padding: EdgeInsets.zero,
+          child: child,
+        );
+      }
+      return GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: VVPixelBox(
+          fillColor: c.card,
+          borderColor: accent,
+          borderWidth: 1.4,
+          step: 2.5,
+          hasShadow: false,
+          child: SizedBox(height: 48, width: 48, child: child),
+        ),
+      );
+    }
+
     return ValueListenableBuilder<int>(
       valueListenable: _tabIndexNotifier,
       builder: (context, tabIdx, _) {
@@ -1093,9 +1199,9 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
           valueListenable: _isGeneratedNotifier,
           builder: (context, isGenerated, _) {
             return Container(
-              decoration: const BoxDecoration(
-                color: kVVSurface,
-                border: Border(top: BorderSide(color: kVVBorder)),
+              decoration: BoxDecoration(
+                color: c.surfaceSolid,
+                border: Border(top: BorderSide(color: c.border)),
               ),
               padding: EdgeInsets.only(
                 left: 14,
@@ -1107,63 +1213,85 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                   ? Row(
                       children: [
                         Expanded(
-                          child: GestureDetector(
-                            onTap: _openWithMinecraft,
-                            behavior: HitTestBehavior.opaque,
-                            child: VVPixelBox(
-                              fillColor: const Color(0xFF22C55E),
-                              borderColor: const Color(0xFF86EFAC),
-                              borderWidth: 1.5,
-                              step: 3.0,
-                              hasShadow: true,
-                              child: const SizedBox(
-                                height: 48,
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.play_arrow_rounded,
-                                      color: Colors.black,
-                                    ),
-                                    SizedBox(width: 6),
-                                    Flexible(
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          'OPEN WITH MINECRAFT',
-                                          style: TextStyle(
-                                            color: Colors.black,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: 0.6,
+                          child: c.isWinter
+                              ? WinterPressButton(
+                                  onTap: _openWithMinecraft,
+                                  height: 48,
+                                  radius: 15,
+                                  isPrimary: true,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.play_arrow_rounded,
+                                        color: c.onPrimary,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            'OPEN WITH MINECRAFT',
+                                            style: TextStyle(
+                                              color: c.onPrimary,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: 0.6,
+                                            ),
                                           ),
                                         ),
                                       ),
+                                    ],
+                                  ),
+                                )
+                              : GestureDetector(
+                                  onTap: _openWithMinecraft,
+                                  behavior: HitTestBehavior.opaque,
+                                  child: VVPixelBox(
+                                    fillColor: c.primary,
+                                    borderColor: c.primaryHover,
+                                    borderWidth: 1.5,
+                                    step: 3.0,
+                                    hasShadow: true,
+                                    child: SizedBox(
+                                      height: 48,
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.play_arrow_rounded,
+                                            color: c.onPrimary,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Flexible(
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                'OPEN WITH MINECRAFT',
+                                                style: TextStyle(
+                                                  color: c.onPrimary,
+                                                  fontWeight: FontWeight.w700,
+                                                  letterSpacing: 0.6,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ),
-                          ),
                         ),
                         const SizedBox(width: 8),
                         Tooltip(
                           message: 'Download .mcpack',
-                          child: GestureDetector(
-                            onTap: _downloadPack,
-                            behavior: HitTestBehavior.opaque,
-                            child: VVPixelBox(
-                              fillColor: kVVCard,
-                              borderColor: accent,
-                              borderWidth: 1.4,
-                              step: 2.5,
-                              hasShadow: false,
-                              child: SizedBox(
-                                height: 48,
-                                width: 48,
-                                child: Icon(
-                                  Icons.download_rounded,
-                                  color: accent,
-                                ),
+                          child: SizedBox(
+                            width: 48,
+                            child: wrapAction(
+                              onTap: _downloadPack,
+                              Icon(
+                                Icons.download_rounded,
+                                color: c.isWinter ? c.iceHighlight : accent,
                               ),
                             ),
                           ),
@@ -1171,19 +1299,13 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                         const SizedBox(width: 8),
                         Tooltip(
                           message: 'Share .mcpack',
-                          child: GestureDetector(
-                            onTap: _sharePack,
-                            behavior: HitTestBehavior.opaque,
-                            child: VVPixelBox(
-                              fillColor: kVVCard,
-                              borderColor: accent,
-                              borderWidth: 1.4,
-                              step: 2.5,
-                              hasShadow: false,
-                              child: SizedBox(
-                                height: 48,
-                                width: 48,
-                                child: Icon(Icons.share_rounded, color: accent),
+                          child: SizedBox(
+                            width: 48,
+                            child: wrapAction(
+                              onTap: _sharePack,
+                              Icon(
+                                Icons.share_rounded,
+                                color: c.isWinter ? c.iceHighlight : accent,
                               ),
                             ),
                           ),
@@ -1193,43 +1315,75 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                   : Row(
                       children: [
                         if (!isFirstTab) ...[
-                          GestureDetector(
-                            onTap: () => _tabController.animateTo(
-                              _tabController.index - 1,
-                            ),
-                            behavior: HitTestBehavior.opaque,
-                            child: VVPixelBox(
-                              fillColor: kVVCard,
-                              borderColor: kVVBorder,
-                              borderWidth: 1.4,
-                              step: 2.5,
-                              hasShadow: false,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
-                              child: const SizedBox(
-                                height: 46,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.arrow_back_rounded,
-                                      size: 16,
-                                      color: Colors.white70,
+                          c.isWinter
+                              ? WinterPressButton(
+                                  onTap: () => _tabController.animateTo(
+                                    _tabController.index - 1,
+                                  ),
+                                  height: 48,
+                                  radius: 14,
+                                  isPrimary: false,
+                                  fillColor: c.card,
+                                  borderColor: c.borderStrong,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.arrow_back_rounded,
+                                        size: 16,
+                                        color: c.textSecondary,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'Back',
+                                        style: TextStyle(
+                                          color: c.textPrimary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : GestureDetector(
+                                  onTap: () => _tabController.animateTo(
+                                    _tabController.index - 1,
+                                  ),
+                                  behavior: HitTestBehavior.opaque,
+                                  child: VVPixelBox(
+                                    fillColor: c.card,
+                                    borderColor: c.border,
+                                    borderWidth: 1.4,
+                                    step: 2.5,
+                                    hasShadow: false,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
                                     ),
-                                    SizedBox(width: 6),
-                                    Text(
-                                      'Back',
-                                      style: TextStyle(
-                                        color: Colors.white70,
-                                        fontWeight: FontWeight.w700,
+                                    child: SizedBox(
+                                      height: 48,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.arrow_back_rounded,
+                                            size: 16,
+                                            color: c.textSecondary,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Back',
+                                            style: TextStyle(
+                                              color: c.textSecondary,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ),
-                          ),
                           const SizedBox(width: 10),
                         ],
                         Expanded(
@@ -1238,12 +1392,14 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                                   valueListenable: _validationNotifier,
                                   builder: (_, validation, _) =>
                                       _buildBottomForwardButton(
+                                        colors: c,
                                         accent: accent,
                                         isLastTab: true,
                                         canExport: validation.isValid,
                                       ),
                                 )
                               : _buildBottomForwardButton(
+                                  colors: c,
                                   accent: accent,
                                   isLastTab: false,
                                   canExport: true,
@@ -1259,55 +1415,65 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
   }
 
   Widget _buildBottomForwardButton({
+    required WinterColors colors,
     required Color accent,
     required bool isLastTab,
     required bool canExport,
   }) {
     final active = !isLastTab || canExport;
+    final onTap = isLastTab
+        ? (canExport ? _generatePack : null)
+        : () => _tabController.animateTo(_tabController.index + 1);
+
+    final innerRow = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            isLastTab ? Icons.auto_awesome_rounded : Icons.arrow_forward_rounded,
+            size: 18,
+            color: active ? colors.onPrimary : colors.textMuted,
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                isLastTab ? 'GENERATE .MCPACK' : 'NEXT TAB',
+                style: TextStyle(
+                  color: active ? colors.onPrimary : colors.textMuted,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (colors.isWinter) {
+      return WinterPressButton(
+        onTap: onTap,
+        height: 48,
+        radius: 15,
+        isPrimary: true,
+        child: innerRow,
+      );
+    }
+
     return GestureDetector(
-      onTap: isLastTab
-          ? (canExport ? _generatePack : null)
-          : () => _tabController.animateTo(_tabController.index + 1),
+      onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: VVPixelBox(
-        fillColor: active ? accent : Colors.white12,
-        borderColor: active ? const Color(0xFF86EFAC) : kVVBorder,
+        fillColor: active ? accent : colors.surface,
+        borderColor: active ? colors.primaryHover : colors.border,
         borderWidth: 1.5,
         step: 3.0,
         hasShadow: active,
         clipContents: false,
-        child: SizedBox(
-          height: 46,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  isLastTab
-                      ? Icons.auto_awesome_rounded
-                      : Icons.arrow_forward_rounded,
-                  size: 18,
-                  color: active ? Colors.black : Colors.white38,
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      isLastTab ? 'GENERATE .MCPACK' : 'NEXT TAB',
-                      style: TextStyle(
-                        color: active ? Colors.black : Colors.white38,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        child: SizedBox(height: 48, child: innerRow),
       ),
     );
   }
@@ -1424,6 +1590,135 @@ class _VVCompileProgressDialogState extends State<VVCompileProgressDialog>
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final dialogContent = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Container(
+            width: 156,
+            height: 156,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: c.backgroundDeep,
+              borderRadius: c.isWinter ? BorderRadius.circular(14) : null,
+              border: Border.all(color: c.borderStrong, width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: c.primary.withValues(alpha: 0.16),
+                  blurRadius: 14,
+                ),
+              ],
+            ),
+            child: RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: Listenable.merge([_animCtrl, progressN]),
+                builder: (context, _) {
+                  final effective = _disableAnimations
+                      ? progressN.value.clamp(0.0, 1.0)
+                      : _visualProgress;
+                  return CustomPaint(
+                    painter: _CreeperMosaicPainter(
+                      progress: effective,
+                      tileRank: _tileRank,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (c.isWinter) ...[
+              WinterLoadingSnowflake(size: 16, color: c.accentGold),
+              const SizedBox(width: 8),
+            ],
+            Flexible(
+              child: Text(
+                'BUILDING SHADER PACK',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: c.textPrimary,
+                  fontFamily: 'PixelifySans',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15.5,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Center(
+          child: Container(
+            width: 52,
+            height: 3,
+            decoration: BoxDecoration(
+              color: c.primary,
+              borderRadius: BorderRadius.circular(1.5),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_animCtrl, progressN]),
+            builder: (context, _) {
+              final effective = _disableAnimations
+                  ? progressN.value.clamp(0.0, 1.0)
+                  : _visualProgress;
+              return _MinecraftProgressBar(progress: effective);
+            },
+          ),
+        ),
+        const SizedBox(height: 10),
+        AnimatedBuilder(
+          animation: Listenable.merge([_animCtrl, progressN, statusN]),
+          builder: (context, _) {
+            final effective = _disableAnimations
+                ? progressN.value.clamp(0.0, 1.0)
+                : _visualProgress;
+            final pct = (effective.clamp(0.0, 1.0) * 100).floor();
+            final cleanStatus = statusN.value.replaceAll(RegExp(r'\.+$'), '');
+            final displayStatus = effective >= 1.0 ? 'Done!' : cleanStatus;
+            return Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$displayStatus…',
+                    style: TextStyle(
+                      color: c.textSecondary,
+                      fontFamily: 'PixelifySans',
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
+                      letterSpacing: 0.4,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '$pct%',
+                  style: TextStyle(
+                    color: c.isWinter ? c.accentGoldText : c.primary,
+                    fontFamily: 'PixelifySans',
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+
     return PopScope(
       canPop: false,
       child: Dialog(
@@ -1433,167 +1728,33 @@ class _VVCompileProgressDialogState extends State<VVCompileProgressDialog>
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 348),
-            child: VVPixelBox(
-              fillColor: kVVSurface,
-              borderColor: kVVPrimary,
-              borderWidth: 2.0,
-              step: 3.0,
-              hasShadow: true,
-              innerHighlightAlpha: 0.14,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 1. 16x16 Pixel-Tile Creeper Mosaic Canvas (themed emerald on obsidian)
-                  Center(
-                    child: Container(
-                      width: 156,
-                      height: 156,
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: kVVBackground,
-                        border: Border.all(color: kVVBorder, width: 2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: kVVPrimary.withValues(alpha: 0.14),
-                            blurRadius: 14,
-                          ),
-                        ],
-                      ),
-                      child: RepaintBoundary(
-                        child: AnimatedBuilder(
-                          animation: Listenable.merge([_animCtrl, progressN]),
-                          builder: (context, _) {
-                            final effective = _disableAnimations
-                                ? progressN.value.clamp(0.0, 1.0)
-                                : _visualProgress;
-                            return CustomPaint(
-                              painter: _CreeperMosaicPainter(
-                                progress: effective,
-                                tileRank: _tileRank,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
+            child: c.isWinter
+                ? Container(
+                    decoration: WinterDecorations.frostedCard(
+                      c,
+                      elevated: true,
+                      highlighted: true,
+                      radius: 24,
                     ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // 2. Title & Emerald Accent Rule
-                  const Text(
-                    'BUILDING SHADER PACK',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontFamily: 'PixelifySans',
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15.5,
-                      letterSpacing: 0.8,
-                      shadows: [
-                        Shadow(color: Color(0xFF06090E), offset: Offset(2, 2)),
-                      ],
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 18,
                     ),
-                  ),
-                  const SizedBox(height: 5),
-                  Center(
-                    child: Container(
-                      width: 48,
-                      height: 3,
-                      decoration: BoxDecoration(
-                        color: kVVPrimary,
-                        borderRadius: BorderRadius.circular(1.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: kVVPrimary.withValues(alpha: 0.6),
-                            blurRadius: 4,
-                          ),
-                        ],
-                      ),
+                    child: dialogContent,
+                  )
+                : VVPixelBox(
+                    fillColor: c.surfaceSolid,
+                    borderColor: c.primary,
+                    borderWidth: 2.0,
+                    step: 3.0,
+                    hasShadow: true,
+                    innerHighlightAlpha: 0.14,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 18,
                     ),
+                    child: dialogContent,
                   ),
-                  const SizedBox(height: 12),
-
-                  // 3. 20-Segment Stepped Pixel Progress Bar
-                  RepaintBoundary(
-                    child: AnimatedBuilder(
-                      animation: Listenable.merge([_animCtrl, progressN]),
-                      builder: (context, _) {
-                        final effective = _disableAnimations
-                            ? progressN.value.clamp(0.0, 1.0)
-                            : _visualProgress;
-                        return _MinecraftProgressBar(progress: effective);
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-
-                  // 4. Status + Live Percentage Readout
-                  AnimatedBuilder(
-                    animation: Listenable.merge([
-                      _animCtrl,
-                      progressN,
-                      statusN,
-                    ]),
-                    builder: (context, _) {
-                      final effective = _disableAnimations
-                          ? progressN.value.clamp(0.0, 1.0)
-                          : _visualProgress;
-                      final pct = (effective.clamp(0.0, 1.0) * 100).floor();
-                      final cleanStatus = statusN.value.replaceAll(
-                        RegExp(r'\.+$'),
-                        '',
-                      );
-                      final displayStatus = effective >= 1.0
-                          ? 'Done!'
-                          : cleanStatus;
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '$displayStatus…',
-                              style: const TextStyle(
-                                color: Color(0xFFE2E8F0),
-                                fontFamily: 'PixelifySans',
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12.5,
-                                letterSpacing: 0.4,
-                                shadows: [
-                                  Shadow(
-                                    color: Color(0xFF06090E),
-                                    offset: Offset(1.5, 1.5),
-                                  ),
-                                ],
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '$pct%',
-                            style: const TextStyle(
-                              color: Color(0xFF86EFAC),
-                              fontFamily: 'PixelifySans',
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                              letterSpacing: 0.5,
-                              shadows: [
-                                Shadow(
-                                  color: Color(0xFF06090E),
-                                  offset: Offset(1.5, 1.5),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
       ),
@@ -1816,19 +1977,20 @@ class _RenameShaderDialogState extends State<_RenameShaderDialog> {
 
   @override
   Widget build(BuildContext context) {
-    const accent = kVVPrimary;
+    final c = WinterColors.of(context);
+    final accent = c.primary;
     return AlertDialog(
-      backgroundColor: kVVSurface,
+      backgroundColor: c.surfaceSolid,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: kVVBorder, width: 1.2),
+        borderRadius: WinterDecorations.dialogBorderRadius,
+        side: BorderSide(color: c.borderStrong, width: 1.2),
       ),
-      title: const Text(
+      title: Text(
         'Pack Shader Name',
         style: TextStyle(
-          color: Colors.white,
+          color: c.textPrimary,
           fontSize: 16,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         ),
       ),
       content: TextField(
@@ -1846,38 +2008,35 @@ class _RenameShaderDialogState extends State<_RenameShaderDialog> {
           }
           Navigator.pop(context);
         },
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: c.textPrimary,
           fontSize: 14,
           fontWeight: FontWeight.w700,
         ),
         decoration: InputDecoration(
           hintText: 'Enter shader name',
-          hintStyle: const TextStyle(color: Color(0xFF64748B)),
+          hintStyle: TextStyle(color: c.textMuted),
           filled: true,
-          fillColor: kVVCard,
+          fillColor: c.card,
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: kVVBorder),
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: c.border),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: accent, width: 1.5),
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: accent, width: 1.5),
           ),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text(
-            'Cancel',
-            style: TextStyle(color: Color(0xFF94A3B8)),
-          ),
+          child: Text('Cancel', style: TextStyle(color: c.textSecondary)),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
             backgroundColor: accent,
-            foregroundColor: Colors.black,
+            foregroundColor: c.onPrimary,
           ),
           onPressed: () {
             final next = _ctrl.text.trim();
@@ -1905,11 +2064,255 @@ class _DiscardEditsDialog extends StatelessWidget {
     required this.packIconBytes,
   });
 
-  static const Color _warnAmber = Color(0xFFE5A04A);
-  static const Color _warnAmberBright = Color(0xFFFBBF24);
-
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final warnColor = c.warning;
+    final bodyColumn = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 13, 10, 13),
+          decoration: BoxDecoration(
+            color: c.appBarStart,
+            borderRadius: c.isWinter
+                ? const BorderRadius.vertical(top: Radius.circular(23))
+                : null,
+            border: Border(bottom: BorderSide(color: c.border, width: 1.2)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: warnColor.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: warnColor.withValues(alpha: 0.70),
+                    width: 1.2,
+                  ),
+                ),
+                child: Icon(
+                  Icons.warning_amber_rounded,
+                  color: warnColor,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Discard Edits?',
+                      style: TextStyle(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      'Unsaved shader changes',
+                      style: TextStyle(
+                        color: c.isWinter ? c.accentGoldText : warnColor,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Keep Editing',
+                onPressed: () => Navigator.pop(context, false),
+                icon: Icon(
+                  Icons.close_rounded,
+                  color: c.textSecondary,
+                  size: 20,
+                ),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                splashRadius: 18,
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: c.cardElevated,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: c.border, width: 1.1),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Image.memory(
+                        packIconBytes,
+                        cacheWidth: 96,
+                        cacheHeight: 96,
+                        fit: BoxFit.cover,
+                        filterQuality: FilterQuality.medium,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        packName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: c.textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: warnColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: warnColor.withValues(alpha: 0.45),
+                          width: 1.0,
+                        ),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      child: Text(
+                        'UNSAVED',
+                        style: TextStyle(
+                          color: c.isWinter ? c.accentGoldText : warnColor,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Going home will discard your unsaved edits for this shader pack. Do you want to keep editing or discard?',
+                style: TextStyle(
+                  color: c.textSecondary,
+                  fontSize: 13,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      label: 'Keep Editing',
+                      child: WinterPressButton(
+                        key: const Key('vv_discard_keep_btn'),
+                        onTap: () => Navigator.pop(context, false),
+                        height: 46,
+                        radius: 14,
+                        isPrimary: false,
+                        fillColor: c.card,
+                        borderColor: c.secondary.withValues(alpha: 0.75),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.edit_rounded,
+                                size: 15,
+                                color: c.secondaryText,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Keep Editing',
+                                style: TextStyle(
+                                  color: c.secondaryText,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      label: 'Discard',
+                      child: WinterPressButton(
+                        key: const Key('vv_discard_confirm_btn'),
+                        onTap: () => Navigator.pop(context, true),
+                        height: 46,
+                        radius: 14,
+                        isPrimary: false,
+                        fillColor: c.error,
+                        borderColor: c.error,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: const [
+                              Icon(
+                                Icons.delete_outline_rounded,
+                                size: 15,
+                                color: Colors.white,
+                              ),
+                              SizedBox(width: 6),
+                              Text(
+                                'Discard',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -1917,285 +2320,25 @@ class _DiscardEditsDialog extends StatelessWidget {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
-          child: VVPixelBox(
-            fillColor: kVVSurface,
-            borderColor: _warnAmber.withValues(alpha: 0.60),
-            borderWidth: 1.8,
-            step: 3.5,
-            hasShadow: true,
-            innerHighlightAlpha: 0.12,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. Header bar matching VVMinecraftGuideModal
-                Container(
-                  padding: const EdgeInsets.fromLTRB(16, 13, 10, 13),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF0C131D),
-                    border: Border(
-                      bottom: BorderSide(color: kVVBorder, width: 1.4),
-                    ),
+          child: c.isWinter
+              ? Container(
+                  decoration: WinterDecorations.frostedCard(
+                    c,
+                    elevated: true,
+                    radius: 24,
                   ),
-                  child: Row(
-                    children: [
-                      VVPixelBox(
-                        fillColor: _warnAmber.withValues(alpha: 0.16),
-                        borderColor: _warnAmber.withValues(alpha: 0.70),
-                        borderWidth: 1.4,
-                        step: 2.0,
-                        hasShadow: false,
-                        child: const SizedBox(
-                          width: 36,
-                          height: 36,
-                          child: Icon(
-                            Icons.warning_amber_rounded,
-                            color: _warnAmberBright,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 11),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Discard Edits?',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 16,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
-                            SizedBox(height: 1),
-                            Text(
-                              'Unsaved shader changes',
-                              style: TextStyle(
-                                color: _warnAmberBright,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Keep Editing',
-                        onPressed: () => Navigator.pop(context, false),
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          color: Colors.white54,
-                          size: 20,
-                        ),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 34,
-                          minHeight: 34,
-                        ),
-                        splashRadius: 18,
-                      ),
-                    ],
-                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: bodyColumn,
+                )
+              : VVPixelBox(
+                  fillColor: c.surfaceSolid,
+                  borderColor: warnColor.withValues(alpha: 0.60),
+                  borderWidth: 1.8,
+                  step: 3.5,
+                  hasShadow: true,
+                  innerHighlightAlpha: 0.12,
+                  child: bodyColumn,
                 ),
-
-                // 2. Pack preview chip, message & stepped pixel action buttons
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      VVPixelBox(
-                        fillColor: kVVCard,
-                        borderColor: kVVBorder,
-                        borderWidth: 1.2,
-                        step: 2.5,
-                        hasShadow: false,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 28,
-                              height: 28,
-                              clipBehavior: Clip.antiAlias,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(2),
-                                border: Border.all(color: kVVBorder),
-                              ),
-                              child: Image.memory(
-                                packIconBytes,
-                                cacheWidth: 96,
-                                cacheHeight: 96,
-                                fit: BoxFit.cover,
-                                filterQuality: FilterQuality.medium,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                packName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            VVPixelBox(
-                              fillColor: _warnAmber.withValues(alpha: 0.14),
-                              borderColor: _warnAmber.withValues(alpha: 0.45),
-                              borderWidth: 1.0,
-                              step: 1.5,
-                              hasShadow: false,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              child: const Text(
-                                'UNSAVED',
-                                style: TextStyle(
-                                  color: _warnAmberBright,
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.4,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Going home will discard your unsaved edits for this shader pack. Do you want to keep editing or discard?',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Semantics(
-                              button: true,
-                              label: 'Keep Editing',
-                              child: GestureDetector(
-                                key: const Key('vv_discard_keep_btn'),
-                                onTap: () => Navigator.pop(context, false),
-                                behavior: HitTestBehavior.opaque,
-                                child: VVPixelBox(
-                                  fillColor: kVVCard,
-                                  borderColor: kVVPrimary.withValues(
-                                    alpha: 0.70,
-                                  ),
-                                  borderWidth: 1.4,
-                                  step: 2.5,
-                                  hasShadow: false,
-                                  child: const SizedBox(
-                                    height: 44,
-                                    child: Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                      ),
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Icon(
-                                              Icons.edit_rounded,
-                                              size: 15,
-                                              color: Color(0xFF86EFAC),
-                                            ),
-                                            SizedBox(width: 6),
-                                            Text(
-                                              'Keep Editing',
-                                              style: TextStyle(
-                                                color: Color(0xFF86EFAC),
-                                                fontWeight: FontWeight.w700,
-                                                fontSize: 13,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Semantics(
-                              button: true,
-                              label: 'Discard',
-                              child: GestureDetector(
-                                key: const Key('vv_discard_confirm_btn'),
-                                onTap: () => Navigator.pop(context, true),
-                                behavior: HitTestBehavior.opaque,
-                                child: VVPixelBox(
-                                  fillColor: const Color(0xFFDC2626),
-                                  borderColor: const Color(
-                                    0xFFFCA5A5,
-                                  ).withValues(alpha: 0.75),
-                                  borderWidth: 1.4,
-                                  step: 2.5,
-                                  hasShadow: true,
-                                  child: const SizedBox(
-                                    height: 44,
-                                    child: Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                      ),
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Icon(
-                                              Icons.delete_outline_rounded,
-                                              size: 15,
-                                              color: Colors.white,
-                                            ),
-                                            SizedBox(width: 6),
-                                            Text(
-                                              'Discard',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w700,
-                                                fontSize: 13,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

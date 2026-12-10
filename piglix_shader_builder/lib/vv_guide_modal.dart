@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'analytics_service.dart';
-import 'vv_editor_widgets.dart';
+import 'theme/winter/winter.dart';
 import 'vv_tab_previews.dart';
 
 /// Official Screenshot Asset Registry.
@@ -38,7 +38,7 @@ Future<void> showMinecraftGuideModal(
   String? parameterTooltip,
 }) {
   AnalyticsService.logGuideOpened(source: parameterTitle ?? 'general');
-  return showDialog<void>(
+  return showWinterDialog<void>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.82),
     builder: (ctx) => VVMinecraftGuideModal(
@@ -161,8 +161,6 @@ class VVMinecraftGuideModal extends StatefulWidget {
 }
 
 class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
-  static const Color _kHeaderBg = Color(0xFF0C131D);
-
   late final PageController _pageController;
   late final List<GlobalKey> _tabKeys;
   late int _currentStep;
@@ -211,8 +209,32 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
     final media = MediaQuery.of(context);
     final isCompact = media.size.width < 380;
+
+    final modalBody = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildModalHeader(context, c),
+        if (widget.parameterTitle != null) _buildParameterAlertCard(c),
+        _buildHorizontalStepTabs(isCompact, c),
+        Flexible(
+          child: PageView.builder(
+            controller: _pageController,
+            physics: const BouncingScrollPhysics(),
+            onPageChanged: (i) {
+              if (_currentStep == i) return;
+              setState(() => _currentStep = i);
+              _scrollActiveTabToCenter(i);
+            },
+            itemCount: _kGuideSteps.length,
+            itemBuilder: (ctx, index) => _buildStepPage(_kGuideSteps[index], c),
+          ),
+        ),
+        _buildModalFooter(context, c),
+      ],
+    );
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -224,65 +246,59 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
             maxWidth: 500,
             maxHeight: media.size.height * 0.88,
           ),
-          child: VVPixelBox(
-            fillColor: kVVSurface,
-            borderColor: kVVPrimary.withValues(alpha: 0.60),
-            borderWidth: 1.8,
-            step: 3.5,
-            hasShadow: true,
-            innerHighlightAlpha: 0.12,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildModalHeader(context),
-                if (widget.parameterTitle != null) _buildParameterAlertCard(),
-                _buildHorizontalStepTabs(isCompact),
-                Flexible(
-                  child: PageView.builder(
-                    controller: _pageController,
-                    physics: const BouncingScrollPhysics(),
-                    onPageChanged: (i) {
-                      if (_currentStep == i) return;
-                      setState(() => _currentStep = i);
-                      _scrollActiveTabToCenter(i);
-                    },
-                    itemCount: _kGuideSteps.length,
-                    itemBuilder: (ctx, index) =>
-                        _buildStepPage(_kGuideSteps[index]),
+          child: c.isWinter
+              ? Container(
+                  decoration: WinterDecorations.frostedCard(
+                    c,
+                    elevated: true,
+                    highlighted: true,
+                    radius: 24,
                   ),
+                  clipBehavior: Clip.antiAlias,
+                  child: modalBody,
+                )
+              : VVPixelBox(
+                  fillColor: c.surfaceSolid,
+                  borderColor: c.primary.withValues(alpha: 0.60),
+                  borderWidth: 1.8,
+                  step: 3.5,
+                  hasShadow: true,
+                  innerHighlightAlpha: 0.12,
+                  child: modalBody,
                 ),
-                _buildModalFooter(context),
-              ],
-            ),
-          ),
         ),
       ),
     );
   }
 
-  Widget _buildModalHeader(BuildContext context) {
+  Widget _buildModalHeader(BuildContext context, WinterColors c) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 13, 10, 13),
-      decoration: const BoxDecoration(
-        color: _kHeaderBg,
-        border: Border(bottom: BorderSide(color: kVVBorder, width: 1.3)),
+      decoration: BoxDecoration(
+        color: c.appBarStart,
+        border: Border(bottom: BorderSide(color: c.border, width: 1.3)),
       ),
       child: Row(
         children: [
-          Container(
-            width: 3.5,
-            height: 16,
-            decoration: BoxDecoration(
-              color: kVVPrimary,
-              borderRadius: BorderRadius.circular(2),
+          if (c.isWinter) ...[
+            WinterSnowflakeIcon(size: 17, color: c.accentGold),
+            const SizedBox(width: 9),
+          ] else ...[
+            Container(
+              width: 3.5,
+              height: 16,
+              decoration: BoxDecoration(
+                color: c.primary,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
+            const SizedBox(width: 10),
+          ],
+          Expanded(
             child: Text(
               'Minecraft Shader Guide',
               style: TextStyle(
-                color: Colors.white,
+                color: c.textPrimary,
                 fontSize: 15.5,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.2,
@@ -294,13 +310,13 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
           IconButton(
             tooltip: 'Close',
             onPressed: () => Navigator.pop(context),
-            icon: const Icon(
+            icon: Icon(
               Icons.close_rounded,
-              color: Colors.white60,
+              color: c.textSecondary,
               size: 20,
             ),
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             splashRadius: 18,
           ),
         ],
@@ -308,15 +324,18 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
     );
   }
 
-  Widget _buildParameterAlertCard() {
+  Widget _buildParameterAlertCard(WinterColors c) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
-      child: VVPixelBox(
-        fillColor: kVVPrimary.withValues(alpha: 0.10),
-        borderColor: kVVPrimary.withValues(alpha: 0.45),
-        borderWidth: 1.2,
-        step: 2.5,
-        hasShadow: false,
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.primarySurface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: c.primary.withValues(alpha: 0.45),
+            width: 1.2,
+          ),
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -324,8 +343,8 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
           children: [
             Text(
               widget.parameterTitle!,
-              style: const TextStyle(
-                color: Color(0xFF86EFAC),
+              style: TextStyle(
+                color: c.primary,
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
               ),
@@ -335,8 +354,8 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
               const SizedBox(height: 3),
               Text(
                 widget.parameterTooltip!,
-                style: const TextStyle(
-                  color: Colors.white70,
+                style: TextStyle(
+                  color: c.textSecondary,
                   fontSize: 12,
                   height: 1.35,
                 ),
@@ -348,12 +367,12 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
     );
   }
 
-  Widget _buildHorizontalStepTabs(bool isCompact) {
+  Widget _buildHorizontalStepTabs(bool isCompact, WinterColors c) {
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
-        color: _kHeaderBg,
-        border: Border(bottom: BorderSide(color: kVVBorder, width: 1.2)),
+      decoration: BoxDecoration(
+        color: c.appBarStart,
+        border: Border(bottom: BorderSide(color: c.border, width: 1.2)),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -367,14 +386,15 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
                 key: _tabKeys[i],
                 onTap: () => _goToStep(i),
                 behavior: HitTestBehavior.opaque,
-                child: VVPixelBox(
-                  fillColor: _currentStep == i
-                      ? kVVPrimary.withValues(alpha: 0.22)
-                      : kVVCard,
-                  borderColor: _currentStep == i ? kVVPrimary : kVVBorder,
-                  borderWidth: _currentStep == i ? 1.5 : 1.1,
-                  step: 2.5,
-                  hasShadow: _currentStep == i,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: _currentStep == i ? c.primarySurface : c.card,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: _currentStep == i ? c.primary : c.border,
+                      width: _currentStep == i ? 1.5 : 1.0,
+                    ),
+                  ),
                   padding: EdgeInsets.symmetric(
                     horizontal: isCompact ? 10 : 12,
                     vertical: 7,
@@ -388,8 +408,8 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
                           : FontWeight.w600,
                       letterSpacing: 0.2,
                       color: _currentStep == i
-                          ? Colors.white
-                          : const Color(0xFFCBD5E1),
+                          ? c.textPrimary
+                          : c.textSecondary,
                     ),
                   ),
                 ),
@@ -401,28 +421,26 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
     );
   }
 
-  Widget _buildStepPage(_GuideStep step) {
+  Widget _buildStepPage(_GuideStep step, WinterColors c) {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Clean Heading Row
           Row(
             children: [
-              VVPixelBox(
-                fillColor: kVVPrimary,
-                borderColor: const Color(0xFF86EFAC),
-                borderWidth: 1.0,
-                step: 2.0,
-                hasShadow: false,
+              Container(
+                decoration: BoxDecoration(
+                  color: c.primary,
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 child: Text(
                   'STEP ${step.num}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color: Colors.black,
+                    color: c.onPrimary,
                     letterSpacing: 0.4,
                   ),
                 ),
@@ -431,8 +449,8 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
               Expanded(
                 child: Text(
                   step.title,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: c.textPrimary,
                     fontSize: 15.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.15,
@@ -442,23 +460,20 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
             ],
           ),
           const SizedBox(height: 12),
-
-          // Clean Framed Screenshot (tap to expand full screen)
           _buildScreenshotFrame(
             title: step.title,
             fileName: step.fileName,
             assetPath: step.getAsset(),
             isPortrait: step.isPortrait,
+            colors: c,
           ),
           const SizedBox(height: 12),
-
-          // Essential Step Content Lines
-          VVPixelBox(
-            fillColor: kVVCard,
-            borderColor: kVVBorder,
-            borderWidth: 1.3,
-            step: 3.0,
-            hasShadow: false,
+          Container(
+            decoration: BoxDecoration(
+              color: c.cardElevated,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: c.border, width: 1.2),
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -472,14 +487,17 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
                         width: 6,
                         height: 6,
                         margin: const EdgeInsets.only(top: 6),
-                        color: kVVPrimary,
+                        decoration: BoxDecoration(
+                          color: c.primary,
+                          shape: BoxShape.circle,
+                        ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           step.points[i],
-                          style: const TextStyle(
-                            color: Color(0xFFE2E8F0),
+                          style: TextStyle(
+                            color: c.textPrimary,
                             fontSize: 13,
                             height: 1.4,
                             fontWeight: FontWeight.w500,
@@ -502,6 +520,7 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
     required String fileName,
     String? assetPath,
     bool isPortrait = false,
+    required WinterColors colors,
   }) {
     final effectivePath = assetPath?.trim();
     final hasAsset = effectivePath != null && effectivePath.isNotEmpty;
@@ -522,54 +541,59 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
                   title: title,
                   fileName: fileName,
                   assetPath: effectivePath,
+                  colors: colors,
                 )
               : null,
           behavior: HitTestBehavior.opaque,
-          child: VVPixelBox(
-            fillColor: kVVBackground,
-            borderColor: kVVBorder,
-            borderWidth: 1.4,
-            step: 3.0,
-            hasShadow: true,
+          child: Container(
+            decoration: WinterDecorations.previewFrameOuter(colors),
             padding: const EdgeInsets.all(4),
-            child: SizedBox(
-              width: double.infinity,
-              height: frameHeight,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  hasAsset
-                      ? _buildGuideImage(
-                          fileName: fileName,
-                          assetPath: effectivePath,
-                          fit: BoxFit.contain,
-                          cacheWidth: decodeWidth,
-                        )
-                      : _buildEmptySlotContent(fileName),
-                  if (hasAsset)
-                    Positioned(
-                      right: 6,
-                      bottom: 6,
-                      child: IgnorePointer(
-                        child: Container(
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: kVVBackground.withValues(alpha: 0.82),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: kVVBorder.withValues(alpha: 0.9),
-                              width: 1,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: double.infinity,
+                height: frameHeight,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    hasAsset
+                        ? _buildGuideImage(
+                            fileName: fileName,
+                            assetPath: effectivePath,
+                            fit: BoxFit.contain,
+                            cacheWidth: decodeWidth,
+                            colors: colors,
+                          )
+                        : _buildEmptySlotContent(fileName, colors),
+                    if (hasAsset)
+                      Positioned(
+                        right: 6,
+                        bottom: 6,
+                        child: IgnorePointer(
+                          child: Container(
+                            padding: const EdgeInsets.all(5),
+                            decoration: BoxDecoration(
+                              color: colors.backgroundDeep.withValues(
+                                alpha: 0.82,
+                              ),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: colors.borderStrong,
+                                width: 1,
+                              ),
                             ),
-                          ),
-                          child: const Icon(
-                            Icons.open_in_full_rounded,
-                            color: kVVPrimary,
-                            size: 14,
+                            child: Icon(
+                              Icons.open_in_full_rounded,
+                              color: colors.isWinter
+                                  ? colors.accentGold
+                                  : colors.primary,
+                              size: 14,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -583,13 +607,14 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
     required String assetPath,
     required BoxFit fit,
     int? cacheWidth,
+    required WinterColors colors,
   }) {
     return Image.asset(
       assetPath,
       fit: fit,
       cacheWidth: cacheWidth,
       errorBuilder: (context, error, stackTrace) {
-        if (!kIsWeb) return _buildEmptySlotContent(fileName);
+        if (!kIsWeb) return _buildEmptySlotContent(fileName, colors);
         final webPng = fileName.replaceAll('.webp', '.png');
         return Image.network(
           'public/guide/$webPng',
@@ -597,7 +622,8 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
           errorBuilder: (c, e, s) => Image.network(
             'guide/$webPng',
             fit: fit,
-            errorBuilder: (c2, e2, s2) => _buildEmptySlotContent(fileName),
+            errorBuilder: (c2, e2, s2) =>
+                _buildEmptySlotContent(fileName, colors),
           ),
         );
       },
@@ -608,6 +634,7 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
     required String title,
     required String fileName,
     required String assetPath,
+    required WinterColors colors,
   }) {
     showDialog<void>(
       context: context,
@@ -626,7 +653,7 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
                       width: 3.5,
                       height: 16,
                       decoration: BoxDecoration(
-                        color: kVVPrimary,
+                        color: colors.primary,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -670,6 +697,7 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
                           fileName: fileName,
                           assetPath: assetPath,
                           fit: BoxFit.contain,
+                          colors: colors,
                         ),
                       ),
                     ),
@@ -683,27 +711,27 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
     );
   }
 
-  Widget _buildEmptySlotContent(String fileName) {
+  Widget _buildEmptySlotContent(String fileName, WinterColors c) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Text(
           fileName,
-          style: const TextStyle(color: Colors.white54, fontSize: 11.5),
+          style: TextStyle(color: c.textMuted, fontSize: 11.5),
           textAlign: TextAlign.center,
         ),
       ),
     );
   }
 
-  Widget _buildModalFooter(BuildContext context) {
+  Widget _buildModalFooter(BuildContext context, WinterColors c) {
     final isLast = _currentStep == _kGuideSteps.length - 1;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-      decoration: const BoxDecoration(
-        color: _kHeaderBg,
-        border: Border(top: BorderSide(color: kVVBorder, width: 1.2)),
+      decoration: BoxDecoration(
+        color: c.appBarStart,
+        border: Border(top: BorderSide(color: c.border, width: 1.2)),
       ),
       child: Row(
         children: [
@@ -711,22 +739,22 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
             GestureDetector(
               onTap: () => _goToStep(_currentStep - 1),
               behavior: HitTestBehavior.opaque,
-              child: VVPixelBox(
-                fillColor: kVVCard,
-                borderColor: kVVBorder,
-                borderWidth: 1.2,
-                step: 2.5,
-                hasShadow: false,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: c.border, width: 1.1),
+                ),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
                   vertical: 9,
                 ),
-                child: const Text(
+                child: Text(
                   'Prev',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white70,
+                    color: c.textSecondary,
                   ),
                 ),
               ),
@@ -744,8 +772,10 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
                     width: _currentStep == i ? 18 : 6,
                     height: 6,
                     decoration: BoxDecoration(
-                      color: _currentStep == i ? kVVPrimary : Colors.white24,
-                      borderRadius: BorderRadius.circular(2),
+                      color: _currentStep == i
+                          ? c.primary
+                          : c.textMuted.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(3),
                     ),
                   ),
               ],
@@ -761,19 +791,22 @@ class _VVMinecraftGuideModalState extends State<VVMinecraftGuideModal> {
               }
             },
             behavior: HitTestBehavior.opaque,
-            child: VVPixelBox(
-              fillColor: kVVPrimary,
-              borderColor: const Color(0xFF86EFAC),
-              borderWidth: 1.4,
-              step: 2.5,
-              hasShadow: true,
+            child: Container(
+              decoration: BoxDecoration(
+                color: c.primary,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: c.isWinter ? c.accentGold : c.primaryHover,
+                  width: 1.2,
+                ),
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
               child: Text(
                 isLast ? 'Done' : 'Next',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w800,
-                  color: Colors.black,
+                  color: c.onPrimary,
                   letterSpacing: 0.2,
                 ),
               ),

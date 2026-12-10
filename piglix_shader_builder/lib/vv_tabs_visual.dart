@@ -9,6 +9,7 @@
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'theme/winter/winter.dart';
 import 'vv_config.dart';
 import 'vv_editor_widgets.dart';
 import 'vv_tab_previews.dart';
@@ -34,57 +35,71 @@ Widget _vvBanner({
   required Color color,
   IconData icon = Icons.info_outline_rounded,
 }) {
-  return VVPixelBox(
-    fillColor: color.withValues(alpha: 0.11),
-    borderColor: color.withValues(alpha: 0.45),
-    borderWidth: 1.2,
-    step: 2.5,
-    hasShadow: false,
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-    child: Row(
-      children: [
-        Icon(icon, size: 16, color: color),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            message,
-            style: TextStyle(
-              color: color,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
+  return Builder(
+    builder: (context) {
+      final c = WinterColors.of(context);
+      return Container(
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: c.isDark ? 0.13 : 0.10),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: color.withValues(alpha: 0.50),
+            width: 1.2,
           ),
         ),
-      ],
-    ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  color: c.isDark ? color : c.textPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
   );
 }
 
 Widget _vvSubgroupLabel(String text) {
-  return Padding(
-    padding: const EdgeInsets.only(top: 10, bottom: 4),
-    child: Row(
-      children: [
-        Container(
-          width: 3,
-          height: 12,
-          decoration: BoxDecoration(
-            color: kVVPrimary,
-            borderRadius: BorderRadius.circular(2),
-          ),
+  return Builder(
+    builder: (context) {
+      final c = WinterColors.of(context);
+      final accent = c.isWinter ? c.iceHighlight : c.primary;
+      return Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 4),
+        child: Row(
+          children: [
+            Container(
+              width: 3,
+              height: 12,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(width: 7),
+            Text(
+              text,
+              style: TextStyle(
+                color: accent,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 7),
-        Text(
-          text,
-          style: const TextStyle(
-            color: kVVPrimary,
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.3,
-          ),
-        ),
-      ],
-    ),
+      );
+    },
   );
 }
 
@@ -706,36 +721,44 @@ class _VVLightShadowsTabState extends State<VVLightShadowsTab> {
               ),
             ],
           ),
-        if (_lightMode == 2)
-          VVSectionCard(
-            title: 'Block Lights',
-            badge: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: kVVCard,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: pointCount > 20 ? const Color(0xFFF59E0B) : kVVBorder,
+        if (_lightMode == 2) ...[
+          Builder(
+            builder: (context) {
+              final c = WinterColors.of(context);
+              final warnColor = c.warning;
+              final okColor = c.isWinter ? c.secondaryText : c.primary;
+              return VVSectionCard(
+                title: 'Block Lights',
+                badge: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.cardElevated,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: pointCount > 20 ? warnColor : c.border,
+                    ),
+                  ),
+                  child: Text(
+                    '$pointCount / ${LightingConfig.totalPointLightBlocks} point-light blocks active',
+                    style: TextStyle(
+                      color: pointCount > 20 ? warnColor : okColor,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-              ),
-              child: Text(
-                '$pointCount / ${LightingConfig.totalPointLightBlocks} point-light blocks active',
-                style: TextStyle(
-                  color: pointCount > 20 ? const Color(0xFFFBBF24) : kVVPrimary,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            children: [
-              if (pointCount > 20) ...[
-                _vvBanner(
-                  message: 'High point-light count (>20) may lag mobile GPUs',
-                  color: const Color(0xFFFBBF24),
-                  icon: Icons.warning_amber_rounded,
-                ),
-                const SizedBox(height: 10),
-              ],
+                children: [
+                  if (pointCount > 20) ...[
+                    _vvBanner(
+                      message: 'High point-light count (>20) may lag mobile GPUs',
+                      color: warnColor,
+                      icon: Icons.warning_amber_rounded,
+                    ),
+                    const SizedBox(height: 10),
+                  ],
               _BlockLightGroupRow(
                 label: 'Torches',
                 sceneType: VVSceneBoxType.torch,
@@ -831,7 +854,10 @@ class _VVLightShadowsTabState extends State<VVLightShadowsTab> {
                 },
               ),
             ],
+          );
+            },
           ),
+        ],
         VVSectionCard(
           key: const Key('light_adv_section'),
           title: 'Advanced',
@@ -950,159 +976,182 @@ class _BlockLightGroupRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
     final effectiveColor = displayColorOverride ?? group.color;
     final isLockedColor = displayColorOverride != null;
     final isPoint = group.isPointLight;
     final hexRgb = formatVVColorHex(effectiveColor);
+    final accent = c.isWinter ? c.primary : kVVPrimary;
+    final thumbColor = c.isWinter ? c.accentGold : accent;
+    final trackColor = c.isWinter ? c.secondary : accent;
+
+    final rowBody = Row(
+      children: [
+        GestureDetector(
+          onTap: isLockedColor
+              ? onSelect
+              : () async {
+                  onSelect();
+                  final picked = await showVVColorPickerDialog(
+                    context,
+                    title: '$label Color',
+                    initialColor: group.color,
+                    accent: accent,
+                  );
+                  if (picked != null) {
+                    onChanged(group.copyWith(color: picked));
+                  }
+                },
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: isLockedColor
+                  ? Color.lerp(c.cardElevated, effectiveColor, 0.65)!
+                  : effectiveColor,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: isLockedColor
+                    ? effectiveColor.withValues(alpha: 0.65)
+                    : effectiveColor,
+                width: 1.5,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: VVSceneArtwork(
+              type: sceneType,
+              color: isLockedColor
+                  ? Color.lerp(c.cardElevated, effectiveColor, 0.65)!
+                  : effectiveColor,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: c.textPrimary,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    hexRgb,
+                    style: WinterTheme.codeStyle(
+                      context,
+                      color: c.textSecondary,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (noteBadge != null) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surfaceSolid,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Text(
+                        noteBadge!,
+                        style: TextStyle(
+                          color: c.isWinter ? c.iceHighlight : accent,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (isExperimental) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surfaceSolid,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: c.warning),
+                      ),
+                      child: Text(
+                        'EXP',
+                        style: TextStyle(
+                          color: c.warning,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '$blockCount blocks · ${isPoint ? 'Point Light' : 'Static'}',
+                style: TextStyle(color: c.textSecondary, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+        Switch(
+          value: isPoint,
+          onChanged: (v) => onChanged(
+            group.copyWith(lightType: v ? 'point_light' : 'static_light'),
+          ),
+          activeThumbColor: thumbColor,
+          activeTrackColor: trackColor.withValues(alpha: 0.55),
+          inactiveThumbColor: c.textSecondary,
+          inactiveTrackColor: c.surfaceSolid,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ],
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: GestureDetector(
         onTap: onSelect,
         behavior: HitTestBehavior.opaque,
-        child: VVPixelBox(
-          fillColor: kVVCard,
-          borderColor: isSelected ? kVVPrimary : kVVBorder,
-          borderWidth: isSelected ? 1.5 : 1.1,
-          step: 2.5,
-          hasShadow: false,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: Row(
-            children: [
-              GestureDetector(
-                onTap: isLockedColor
-                    ? onSelect
-                    : () async {
-                        onSelect();
-                        final picked = await showVVColorPickerDialog(
-                          context,
-                          title: '$label Color',
-                          initialColor: group.color,
-                        );
-                        if (picked != null) {
-                          onChanged(group.copyWith(color: picked));
-                        }
-                      },
-                child: VVPixelBox(
-                  fillColor: isLockedColor
-                      ? Color.lerp(kVVCard, effectiveColor, 0.65)!
-                      : effectiveColor,
-                  borderColor: isLockedColor
-                      ? effectiveColor.withValues(alpha: 0.65)
-                      : effectiveColor,
-                  borderWidth: 1.5,
-                  step: 2.0,
-                  hasShadow: false,
-                  child: SizedBox(
-                    width: 38,
-                    height: 38,
-                    child: VVSceneArtwork(
-                      type: sceneType,
-                      color: isLockedColor
-                          ? Color.lerp(kVVCard, effectiveColor, 0.65)!
-                          : effectiveColor,
-                    ),
+        child: c.isWinter
+            ? Container(
+                decoration: BoxDecoration(
+                  color: c.cardElevated,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isSelected ? accent : c.border,
+                    width: isSelected ? 1.5 : 1.0,
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          label,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          hexRgb,
-                          style: const TextStyle(
-                            color: Colors.white54,
-                            fontFamily: 'monospace',
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (noteBadge != null) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: kVVSurface,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: kVVBorder),
-                            ),
-                            child: Text(
-                              noteBadge!,
-                              style: const TextStyle(
-                                color: kVVPrimary,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                        if (isExperimental) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: kVVSurface,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(
-                                color: const Color(0xFFF59E0B),
-                              ),
-                            ),
-                            child: const Text(
-                              'EXP',
-                              style: TextStyle(
-                                color: Color(0xFFF59E0B),
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$blockCount blocks · ${isPoint ? 'Point Light' : 'Static'}',
-                      style: const TextStyle(
-                        color: Colors.white54,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
                 ),
-              ),
-              Switch(
-                value: isPoint,
-                onChanged: (v) => onChanged(
-                  group.copyWith(lightType: v ? 'point_light' : 'static_light'),
+                child: rowBody,
+              )
+            : VVPixelBox(
+                fillColor: c.card,
+                borderColor: isSelected ? accent : c.border,
+                borderWidth: isSelected ? 1.5 : 1.1,
+                step: 2.5,
+                hasShadow: false,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
                 ),
-                activeThumbColor: kVVPrimary,
-                activeTrackColor: kVVPrimary.withValues(alpha: 0.38),
-                inactiveThumbColor: Colors.white54,
-                inactiveTrackColor: kVVSurface,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                child: rowBody,
               ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -1653,7 +1702,7 @@ class _VVWaterTabState extends State<VVWaterTab> {
                 'Surface tint and opacity are controlled per-biome in the Biomes tab (minecraft:water_appearance).',
                 style: TextStyle(
                   fontSize: 11,
-                  color: Colors.white.withValues(alpha: 0.55),
+                  color: WinterColors.of(context).textSecondary,
                 ),
               ),
             ),

@@ -8,6 +8,7 @@ import 'package:file_saver/file_saver.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:uuid/uuid.dart';
 import 'minecraft_icons.dart';
+import 'theme/winter/winter.dart';
 import 'vv_global_nav_bar.dart';
 import 'vv_import.dart'
     show
@@ -16,13 +17,6 @@ import 'vv_import.dart'
         readStreamWithLimit,
         sanitizeMcpackFileName;
 import 'io_stub.dart' if (dart.library.io) 'io_real.dart';
-
-// ─── OBSIDIAN & EMERALD PALETTE (MATCHING HOME SCREEN) ────────────────────────
-const _bg = Color(0xFF080D14); // Deep obsidian dark
-const _surface = Color(0xFF0E1722); // Deep midnight slate surface
-const _card = Color(0xFF0E1722); // Card background
-const _border = Color(0xFF1E293B); // Crisp slate border
-const _green = Color(0xFF22C55E); // Vibrant emerald green accent
 
 /// Model for a saved or generated shader
 class UserShaderItem {
@@ -367,24 +361,25 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
   }
 
   void _snack(String msg, {bool isError = false}) {
+    final c = WinterColors.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           msg,
-          style: const TextStyle(
-            color: Color(0xFFF2EFE9),
+          style: TextStyle(
+            color: c.textPrimary,
             fontWeight: FontWeight.w700,
             fontSize: 13,
           ),
         ),
         backgroundColor: isError
-            ? const Color(0xFF5D1E1E)
-            : const Color(0xFF262422),
+            ? c.error.withValues(alpha: 0.22)
+            : c.surfaceSolid,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: isError ? const Color(0xFFE57373) : const Color(0xFF5A524A),
+            color: isError ? c.error : c.borderStrong,
             width: 1.5,
           ),
         ),
@@ -512,28 +507,29 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
   }
 
   void _deleteShader(UserShaderItem item) {
-    showDialog(
+    final c = WinterColors.of(context);
+    showWinterDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _surface,
+        backgroundColor: c.surfaceSolid,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: _border),
+          borderRadius: WinterDecorations.dialogBorderRadius,
+          side: BorderSide(color: c.borderStrong, width: 1.2),
         ),
-        title: const Text(
+        title: Text(
           'Delete Shader?',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.bold),
         ),
         content: Text(
           'Are you sure you want to delete "${item.name}"?',
-          style: const TextStyle(color: Colors.white70),
+          style: TextStyle(color: c.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text(
+            child: Text(
               'Cancel',
-              style: TextStyle(color: Colors.white54),
+              style: TextStyle(color: c.textSecondary),
             ),
           ),
           ElevatedButton(
@@ -546,7 +542,7 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade900,
+              backgroundColor: c.error,
               foregroundColor: Colors.white,
             ),
             child: const Text('Delete'),
@@ -572,10 +568,11 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
   @override
   Widget build(BuildContext context) {
     final items = UserShaderStore.shaders;
+    final c = WinterColors.of(context);
 
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: _bg,
+      backgroundColor: c.backgroundDeep,
       drawerScrimColor: Colors.black.withValues(alpha: 0.72),
       drawerEdgeDragWidth: 36,
       drawer: VvGlobalDrawer(
@@ -593,126 +590,129 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
         },
         onOpenUpload: _importPack,
       ),
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // ── Header: Green vertical line + Title + Import button (No top home, no mini line below) ──
-            Container(
-              color: _surface,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 3.5,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      color: _green,
-                      borderRadius: BorderRadius.circular(2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: _green.withValues(alpha: 0.6),
-                          blurRadius: 6,
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: WinterDecorations.backgroundGradient(c),
+        ),
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              WinterHeaderSurface(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (c.isWinter) ...[
+                      WinterSnowflakeIcon(size: 18, color: c.accentGold),
+                      const SizedBox(width: 10),
+                    ] else ...[
+                      Container(
+                        width: 3.5,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: c.primary,
+                          borderRadius: BorderRadius.circular(2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: c.primary.withValues(alpha: 0.6),
+                              blurRadius: 6,
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'My Shaders',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const Spacer(),
-                  TextButton.icon(
-                    onPressed: _importPack,
-                    icon: const Icon(
-                      Icons.file_upload_outlined,
-                      color: _green,
-                      size: 18,
-                    ),
-                    label: const Text(
-                      'IMPORT',
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Text(
+                      'My Shaders',
                       style: TextStyle(
-                        color: _green,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11,
-                        letterSpacing: 0.8,
+                        color: c.textPrimary,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            // ── Content ──
-            Expanded(
-              child: items.isEmpty
-                  ? _buildEmptyState()
-                  : ListView.builder(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                      itemCount: items.length,
-                      itemBuilder: (context, index) {
-                        final item = items[index];
-                        return RepaintBoundary(child: _buildShaderCard(item));
-                      },
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: _importPack,
+                      icon: Icon(
+                        Icons.file_upload_outlined,
+                        color: c.isWinter ? c.iceHighlight : c.primary,
+                        size: 18,
+                      ),
+                      label: Text(
+                        'IMPORT',
+                        style: TextStyle(
+                          color: c.isWinter ? c.iceHighlight : c.primary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
                     ),
-            ),
-            // ── Bottom Navigation Bar (Shared Component: VvGlobalBottomNav) ──
-            VvGlobalBottomNav(
-              currentTab: VvNavTab.gallery,
-              onOpenHome: () => Navigator.popUntil(context, (r) => r.isFirst),
-              onOpenBuilder: () => widget.onStartNew?.call(),
-              onOpenGallery: () {},
-              onOpenPresets: () {
-                if (widget.presetsPageBuilder != null) {
-                  fastPushReplacement(
-                    context,
-                    widget.presetsPageBuilder!(context),
-                  );
-                } else {
-                  widget.onOpenPresets?.call();
-                }
-              },
-              onOpenSettings: () => _scaffoldKey.currentState?.openDrawer(),
-            ),
-          ],
+                  ],
+                ),
+              ),
+              Expanded(
+                child: items.isEmpty
+                    ? _buildEmptyState(c)
+                    : Scrollbar(
+                        child: ListView.builder(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                          itemCount: items.length,
+                          itemBuilder: (context, index) {
+                            final item = items[index];
+                            return RepaintBoundary(
+                              child: WinterStaggeredEntrance(
+                                index: index,
+                                child: _buildShaderCard(item, c),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+              ),
+              VvGlobalBottomNav(
+                currentTab: VvNavTab.gallery,
+                onOpenHome: () => Navigator.popUntil(context, (r) => r.isFirst),
+                onOpenBuilder: () => widget.onStartNew?.call(),
+                onOpenGallery: () {},
+                onOpenPresets: () {
+                  if (widget.presetsPageBuilder != null) {
+                    fastPushReplacement(
+                      context,
+                      widget.presetsPageBuilder!(context),
+                    );
+                  } else {
+                    widget.onOpenPresets?.call();
+                  }
+                },
+                onOpenSettings: () => _scaffoldKey.currentState?.openDrawer(),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildShaderCard(UserShaderItem item) {
+  Widget _buildShaderCard(UserShaderItem item, WinterColors c) {
     final sizeKb = (item.byteSize / 1024).toStringAsFixed(0);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: _card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _border, width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+      decoration: WinterDecorations.frostedCard(c, radius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header of card
           Padding(
             padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                // Chest Icon (Clean balanced view size without green padding box)
                 const SizedBox(
                   width: 38,
                   height: 38,
@@ -724,19 +724,17 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
                   ),
                 ),
                 const SizedBox(width: 14),
-
-                // Name & Meta
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         item.name,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: c.textPrimary,
                           fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                          letterSpacing: 0.5,
+                          fontSize: 14.5,
+                          letterSpacing: 0.3,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -746,22 +744,22 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
+                              horizontal: 7,
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: _green.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(4),
+                              color: c.secondarySurface,
+                              borderRadius: BorderRadius.circular(6),
                               border: Border.all(
-                                color: _green.withValues(alpha: 0.5),
-                                width: 0.8,
+                                color: c.secondary.withValues(alpha: 0.55),
+                                width: 0.9,
                               ),
                             ),
-                            child: const Text(
+                            child: Text(
                               'VIBRANT',
                               style: TextStyle(
-                                color: _green,
-                                fontSize: 9,
+                                color: c.secondaryText,
+                                fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -770,8 +768,8 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
                           Expanded(
                             child: Text(
                               '$sizeKb KB • ${_formatDate(item.date)}',
-                              style: const TextStyle(
-                                color: Color(0xFF94A3B8),
+                              style: TextStyle(
+                                color: c.textSecondary,
                                 fontSize: 11,
                               ),
                               maxLines: 1,
@@ -783,12 +781,10 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
                     ],
                   ),
                 ),
-
-                // Delete Button
                 IconButton(
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline_rounded,
-                    color: Colors.white30,
+                    color: c.textMuted,
                     size: 20,
                   ),
                   tooltip: 'Delete',
@@ -797,79 +793,79 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
               ],
             ),
           ),
-
-          // Divider
-          Container(height: 1, color: _border.withValues(alpha: 0.5)),
-
-          // Action Buttons Bar
+          Container(height: 1, color: c.divider),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: const BoxDecoration(
-              color: Color(0xFF141A16),
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(13),
-                bottomRight: Radius.circular(13),
+            decoration: BoxDecoration(
+              color: c.cardElevated.withValues(alpha: 0.65),
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(15),
+                bottomRight: Radius.circular(15),
               ),
             ),
             child: Row(
               children: [
-                // Open With Minecraft
                 Expanded(
                   flex: 5,
-                  child: SizedBox(
-                    height: 38,
-                    child: ElevatedButton.icon(
-                      onPressed: () => _openWithMinecraft(item),
-                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                      label: const Text(
-                        'OPEN IN MINECRAFT',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
+                  child: WinterPressButton(
+                    height: 48,
+                    radius: 14,
+                    isPrimary: true,
+                    onTap: () => _openWithMinecraft(item),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.play_arrow_rounded,
+                          size: 18,
+                          color: c.onPrimary,
                         ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _green,
-                        foregroundColor: Colors.black,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'OPEN IN MINECRAFT',
+                              style: TextStyle(
+                                color: c.onPrimary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.7,
+                              ),
+                            ),
+                          ),
                         ),
-                        padding: EdgeInsets.zero,
-                      ),
+                      ],
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-
-                // Download Button
                 SizedBox(
-                  height: 38,
-                  width: 38,
+                  height: 48,
+                  width: 48,
                   child: ElevatedButton(
                     onPressed: () => _downloadPack(item),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _surface,
-                      foregroundColor: _green,
+                      backgroundColor: c.surfaceSolid,
+                      foregroundColor: c.secondaryText,
+                      minimumSize: const Size(48, 48),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: const BorderSide(color: _border),
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(color: c.borderStrong),
                       ),
                       padding: EdgeInsets.zero,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.download_rounded,
-                      size: 18,
-                      color: _green,
+                      size: 19,
+                      color: c.secondaryText,
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-
-                // Edit Button
                 SizedBox(
-                  height: 38,
-                  width: 38,
+                  height: 48,
+                  width: 48,
                   child: ElevatedButton(
                     onPressed: () {
                       if (widget.onEditShaderItem != null) {
@@ -879,18 +875,19 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
                       }
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _surface,
-                      foregroundColor: Colors.white70,
+                      backgroundColor: c.surfaceSolid,
+                      foregroundColor: c.textPrimary,
+                      minimumSize: const Size(48, 48),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: const BorderSide(color: _border),
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(color: c.borderStrong),
                       ),
                       padding: EdgeInsets.zero,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.tune_rounded,
-                      size: 17,
-                      color: Colors.white70,
+                      size: 18,
+                      color: c.textPrimary,
                     ),
                   ),
                 ),
@@ -902,7 +899,7 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(WinterColors c) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -910,56 +907,71 @@ class _MyShadersScreenState extends State<MyShadersScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: _card,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: _border),
+              width: 84,
+              height: 84,
+              decoration: WinterDecorations.frostedCard(
+                c,
+                highlighted: c.isWinter,
+                radius: 22,
               ),
-              child: const Center(
-                child: AnimatedMinecraftIcon(
-                  type: VoxelIconType.chest,
-                  size: 48,
-                ),
+              child: Center(
+                child: c.isWinter
+                    ? WinterLoadingSnowflake(size: 46, color: c.accentGold)
+                    : const AnimatedMinecraftIcon(
+                        type: VoxelIconType.chest,
+                        size: 48,
+                      ),
               ),
             ),
             const SizedBox(height: 18),
-            const Text(
+            Text(
               'No Saved Shaders Yet',
               style: TextStyle(
-                color: Colors.white,
+                color: c.textPrimary,
                 fontWeight: FontWeight.w700,
                 fontSize: 18,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Build and compile your custom MCPE shaders to see them here.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white54, fontSize: 12),
+              style: TextStyle(color: c.textSecondary, fontSize: 12.5),
             ),
             const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: () {
-                Navigator.pop(context);
-                if (widget.onStartNew != null) widget.onStartNew!();
-              },
-              icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-              label: const Text('START BUILDING'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _green,
-                foregroundColor: Colors.black,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 22,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                textStyle: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
+            SizedBox(
+              width: 240,
+              child: WinterPressButton(
+                height: 48,
+                radius: 15,
+                isPrimary: true,
+                onTap: () {
+                  Navigator.pop(context);
+                  widget.onStartNew?.call();
+                },
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 18,
+                      color: c.onPrimary,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'START BUILDING',
+                          style: TextStyle(
+                            color: c.onPrimary,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.9,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

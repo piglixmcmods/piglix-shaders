@@ -10,11 +10,11 @@ import 'package:flutter/scheduler.dart';
 import 'performance_tiers.dart';
 import 'piglix_scenes.dart';
 import 'preview_motion_controller.dart';
+import 'theme/winter/winter.dart';
 import 'vv_config.dart';
 
 // Unified Home-screen Obsidian & Emerald colors (duplicated locally to avoid
 // circular imports; kept identical to vv_editor_widgets.dart & theme_controller.dart).
-const Color _kSurface = Color(0xFF0E1722);
 const Color _kCard = Color(0xFF141F2D);
 const Color _kBorder = Color(0xFF1E293B);
 const Color _kEmerald = Color(0xFF22C55E);
@@ -299,22 +299,38 @@ class VVPreviewFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final inner = RepaintBoundary(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        height: height,
+        width: double.infinity,
+        child: child,
+      ),
+    );
+
+    if (c.isWinter) {
+      return Container(
+        decoration: WinterDecorations.previewFrameOuter(c),
+        padding: const EdgeInsets.all(2.0),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(
+            WinterDecorations.previewRadius - 2.0,
+          ),
+          child: inner,
+        ),
+      );
+    }
+
     return VVPixelBox(
-      fillColor: _kSurface,
-      borderColor: _kBorder,
+      fillColor: c.surfaceSolid,
+      borderColor: c.border,
       borderWidth: 1.5,
       step: 3.5,
       hasShadow: true,
       clipContents: true,
-      child: RepaintBoundary(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          height: height,
-          width: double.infinity,
-          child: child,
-        ),
-      ),
+      child: inner,
     );
   }
 }
@@ -5313,12 +5329,12 @@ class VVPerfPreviewBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return VVPixelBox(
-      fillColor: _kCard,
-      borderColor: _kBorder,
-      borderWidth: 1.5,
-      step: 3.5,
-      hasShadow: true,
+    final c = WinterColors.of(context);
+    final accent = score.numericScore >= 75
+        ? c.warning
+        : (c.isWinter ? c.secondaryText : c.primary);
+    return Container(
+      decoration: WinterDecorations.frostedCard(c, radius: 16),
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -5327,8 +5343,8 @@ class VVPerfPreviewBanner extends StatelessWidget {
             children: [
               Text(
                 'GPU LOAD · ${score.scoreLabel.toUpperCase()}',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: c.textPrimary,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                 ),
@@ -5336,9 +5352,9 @@ class VVPerfPreviewBanner extends StatelessWidget {
               const Spacer(),
               Text(
                 '${score.numericScore}/100',
-                style: const TextStyle(
-                  color: _kEmerald,
-                  fontFamily: 'monospace',
+                style: WinterTheme.codeStyle(
+                  context,
+                  color: accent,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -5346,12 +5362,13 @@ class VVPerfPreviewBanner extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          LinearProgressIndicator(
-            value: (score.numericScore / 100.0).clamp(0.0, 1.0),
-            minHeight: 8,
-            backgroundColor: _kSurface,
-            valueColor: AlwaysStoppedAnimation<Color>(
-              score.numericScore >= 75 ? const Color(0xFFF59E0B) : _kEmerald,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: (score.numericScore / 100.0).clamp(0.0, 1.0),
+              minHeight: 8,
+              backgroundColor: c.surfaceSolid,
+              valueColor: AlwaysStoppedAnimation<Color>(accent),
             ),
           ),
           const SizedBox(height: 12),
@@ -5359,18 +5376,20 @@ class VVPerfPreviewBanner extends StatelessWidget {
             spacing: 8,
             runSpacing: 6,
             children: [
-              _miniStat('Tier', activeProfile.displayName),
+              _miniStat(c, 'Tier', activeProfile.displayName),
               _miniStat(
+                c,
                 'Waves',
                 activeProfile.wavesEnabled
                     ? '${activeProfile.wavesOctaves} oct'
                     : 'OFF',
               ),
               _miniStat(
+                c,
                 'Caustics',
                 activeProfile.causticsEnabled ? 'ON' : 'OFF',
               ),
-              _miniStat('Point Lights', '${score.pointLightsCount}'),
+              _miniStat(c, 'Point Lights', '${score.pointLightsCount}'),
             ],
           ),
         ],
@@ -5378,18 +5397,18 @@ class VVPerfPreviewBanner extends StatelessWidget {
     );
   }
 
-  Widget _miniStat(String k, String v) {
-    return VVPixelBox(
-      fillColor: _kSurface,
-      borderColor: _kBorder,
-      borderWidth: 1.1,
-      step: 2.0,
-      hasShadow: false,
+  Widget _miniStat(WinterColors c, String k, String v) {
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surfaceSolid,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: c.border, width: 1.0),
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Text(
         '$k: $v',
-        style: const TextStyle(
-          color: Colors.white70,
+        style: TextStyle(
+          color: c.textSecondary,
           fontSize: 11,
           fontWeight: FontWeight.w600,
         ),
@@ -5419,39 +5438,40 @@ class VVExportPreviewBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = WinterColors.of(context);
+    final okColor = c.isWinter ? c.secondaryText : c.primary;
     final hasFinalSize = fileSizeInBytes != null && fileSizeInBytes! > 0;
     final sizeKbStr = hasFinalSize
         ? (fileSizeInBytes! / 1024.0).toStringAsFixed(1)
         : null;
 
-    return VVPixelBox(
-      fillColor: _kCard,
-      borderColor: isValid ? _kEmerald.withValues(alpha: 0.65) : _kBorder,
-      borderWidth: 1.5,
-      step: 3.5,
-      hasShadow: true,
+    return Container(
+      decoration: WinterDecorations.frostedCard(
+        c,
+        highlighted: isValid && hasFinalSize,
+        radius: 16,
+      ),
       padding: const EdgeInsets.all(14),
       child: Row(
         children: [
-          VVPixelBox(
-            fillColor: _kSurface,
-            borderColor: _kBorder,
-            borderWidth: 1.2,
-            step: 2.0,
-            hasShadow: false,
-            child: SizedBox(
-              width: 56,
-              height: 56,
-              child: packIconBytes.isEmpty
-                  ? const Icon(Icons.image_outlined, color: Colors.white38)
-                  : Image.memory(
-                      packIconBytes,
-                      cacheWidth: 192,
-                      cacheHeight: 192,
-                      fit: BoxFit.cover,
-                      filterQuality: FilterQuality.none,
-                    ),
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: c.surfaceSolid,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: c.borderStrong, width: 1.2),
             ),
+            clipBehavior: Clip.antiAlias,
+            child: packIconBytes.isEmpty
+                ? Icon(Icons.image_outlined, color: c.textMuted)
+                : Image.memory(
+                    packIconBytes,
+                    cacheWidth: 192,
+                    cacheHeight: 192,
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.none,
+                  ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -5462,8 +5482,8 @@ class VVExportPreviewBanner extends StatelessWidget {
                   packName.trim().isEmpty ? 'Piglix Shader' : packName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: c.textPrimary,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
@@ -5478,18 +5498,18 @@ class VVExportPreviewBanner extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: _kEmerald.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(4),
+                          color: okColor.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: _kEmerald.withValues(alpha: 0.6),
+                            color: okColor.withValues(alpha: 0.6),
                             width: 1,
                           ),
                         ),
                         child: Text(
                           '$sizeKbStr KB',
-                          style: const TextStyle(
-                            color: _kEmerald,
-                            fontFamily: 'monospace',
+                          style: WinterTheme.codeStyle(
+                            context,
+                            color: okColor,
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
@@ -5502,8 +5522,8 @@ class VVExportPreviewBanner extends StatelessWidget {
                         hasFinalSize
                             ? 'Ready to Install · Vibrant Visuals'
                             : 'Vibrant Visuals .mcpack',
-                        style: const TextStyle(
-                          color: Colors.white54,
+                        style: TextStyle(
+                          color: c.textSecondary,
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -5516,24 +5536,32 @@ class VVExportPreviewBanner extends StatelessWidget {
               ],
             ),
           ),
-          VVPixelBox(
-            fillColor: (isValid ? _kEmerald : const Color(0xFFEF4444))
-                .withValues(alpha: 0.16),
-            borderColor: isValid ? _kEmerald : const Color(0xFFEF4444),
-            borderWidth: 1.2,
-            step: 2.0,
-            hasShadow: false,
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          Container(
+            decoration: BoxDecoration(
+              color: (isValid ? okColor : c.error).withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: isValid ? okColor : c.error,
+                width: 1.2,
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Text(
               !isValid
                   ? 'FIX ERRORS'
                   : (hasFinalSize ? '$sizeKbStr KB' : 'READY'),
-              style: TextStyle(
-                color: isValid ? _kEmerald : const Color(0xFFF87171),
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                fontFamily: hasFinalSize ? 'monospace' : null,
-              ),
+              style: hasFinalSize
+                  ? WinterTheme.codeStyle(
+                      context,
+                      color: isValid ? okColor : c.error,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    )
+                  : TextStyle(
+                      color: isValid ? okColor : c.error,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
             ),
           ),
         ],

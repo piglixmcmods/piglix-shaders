@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 import 'minecraft_icons.dart';
+import 'theme/winter/winter.dart';
 import 'theme_controller.dart';
 import 'legal_screens.dart';
 import 'vv_guide_modal.dart';
@@ -15,7 +16,7 @@ import 'vv_guide_modal.dart';
 enum VvNavTab { home, builder, gallery, presets, settings }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  ULTRA-FAST & SMOOTH ROUTE TRANSITION (150ms cross-fade)
+//  ROUTE TRANSITIONS (FastNavRoute 150ms + WinterPageRoute 270ms fade+slide)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class FastNavRoute<T> extends PageRouteBuilder<T> {
@@ -37,15 +38,49 @@ class FastNavRoute<T> extends PageRouteBuilder<T> {
       );
 }
 
+class WinterPageRoute<T> extends PageRouteBuilder<T> {
+  final Widget child;
+
+  WinterPageRoute({required this.child, super.settings})
+    : super(
+        pageBuilder: (context, animation, secondaryAnimation) => child,
+        transitionDuration: const Duration(milliseconds: 270),
+        reverseTransitionDuration: const Duration(milliseconds: 220),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final disableAnim =
+              MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+          if (disableAnim) return child;
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.03),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      );
+}
+
 Future<T?> fastPush<T>(BuildContext context, Widget page) {
-  return Navigator.push<T>(context, FastNavRoute<T>(child: page));
+  final route = AppThemeController.isWinterTheme.value
+      ? WinterPageRoute<T>(child: page)
+      : FastNavRoute<T>(child: page);
+  return Navigator.push<T>(context, route);
 }
 
 Future<T?> fastPushReplacement<T, TO>(BuildContext context, Widget page) {
-  return Navigator.pushReplacement<T, TO>(
-    context,
-    FastNavRoute<T>(child: page),
-  );
+  final route = AppThemeController.isWinterTheme.value
+      ? WinterPageRoute<T>(child: page)
+      : FastNavRoute<T>(child: page);
+  return Navigator.pushReplacement<T, TO>(context, route);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -201,31 +236,36 @@ class VvGlobalBottomNav extends StatelessWidget {
     this.onOpenSettings,
   });
 
-  static const Color _green = Color(0xFF22C55E);
-  static const Color _greenBorder = Color(0xFF4ADE80);
-
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette(true);
+    final c = WinterColors.of(context);
     const s = 3.0;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
       decoration: BoxDecoration(
-        color: palette.surface,
-        border: Border(top: BorderSide(color: palette.border, width: 1.0)),
+        color: c.surfaceSolid,
+        border: Border(top: BorderSide(color: c.border, width: 1.0)),
+        boxShadow: c.isWinter
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: c.isDark ? 0.30 : 0.08),
+                  blurRadius: 10,
+                  offset: const Offset(0, -2),
+                ),
+              ]
+            : null,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          // 1. HOME
           _buildItem(
             context: context,
             tab: VvNavTab.home,
             icon: Icons.home_rounded,
             label: 'HOME',
             s: s,
-            palette: palette,
+            colors: c,
             onTap:
                 onOpenHome ??
                 () {
@@ -234,48 +274,40 @@ class VvGlobalBottomNav extends StatelessWidget {
                   }
                 },
           ),
-
-          // 2. BUILDER
           _buildItem(
             context: context,
             tab: VvNavTab.builder,
             icon: Icons.inventory_2_rounded,
             label: 'BUILDER',
             s: s,
-            palette: palette,
+            colors: c,
             onTap: onOpenBuilder,
           ),
-
-          // 3. GALLERY
           _buildItem(
             context: context,
             tab: VvNavTab.gallery,
             icon: Icons.map_rounded,
             label: 'GALLERY',
             s: s,
-            palette: palette,
+            colors: c,
             onTap: onOpenGallery,
           ),
-
-          // 4. PRESETS
           _buildItem(
             context: context,
             tab: VvNavTab.presets,
             voxelIcon: VoxelIconType.enchantedBook,
             label: 'PRESETS',
             s: s,
-            palette: palette,
+            colors: c,
             onTap: onOpenPresets,
           ),
-
-          // 5. SETTINGS
           _buildItem(
             context: context,
             tab: VvNavTab.settings,
             icon: Icons.settings_rounded,
             label: 'SETTINGS',
             s: s,
-            palette: palette,
+            colors: c,
             onTap: () {
               if (onOpenSettings != null) {
                 onOpenSettings!();
@@ -296,10 +328,76 @@ class VvGlobalBottomNav extends StatelessWidget {
     VoxelIconType? voxelIcon,
     required String label,
     required double s,
-    required AppPalette palette,
+    required WinterColors colors,
     required VoidCallback? onTap,
   }) {
     final isActive = currentTab == tab;
+
+    if (colors.isWinter) {
+      return Flexible(
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
+              padding: EdgeInsets.symmetric(
+                horizontal: isActive ? 10 : 4,
+                vertical: 6,
+              ),
+              decoration: isActive
+                  ? BoxDecoration(
+                      gradient: WinterDecorations.primaryButtonGradient(colors),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: colors.accentGold.withValues(alpha: 0.85),
+                        width: 1.3,
+                      ),
+                      boxShadow: WinterDecorations.goldGlow(
+                        colors,
+                        intensity: 0.75,
+                      ),
+                    )
+                  : BoxDecoration(borderRadius: BorderRadius.circular(14)),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (voxelIcon != null)
+                    AnimatedMinecraftIcon(type: voxelIcon, size: 20)
+                  else if (icon != null)
+                    Icon(
+                      icon,
+                      color: isActive
+                          ? colors.onPrimary
+                          : (tab == VvNavTab.gallery
+                                ? colors.iceHighlight
+                                : colors.textSecondary),
+                      size: 20,
+                    ),
+                  const SizedBox(height: 3),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: isActive ? colors.onPrimary : colors.textSecondary,
+                        fontSize: 9.0,
+                        fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     if (isActive) {
       return GestureDetector(
@@ -307,33 +405,35 @@ class VvGlobalBottomNav extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: CustomPaint(
           painter: PixelatedCardPainter(
-            fillColor: _green,
-            borderColor: _greenBorder,
+            fillColor: colors.primary,
+            borderColor: colors.primaryHover,
             borderWidth: 1.5,
             step: s,
             hasShadow: true,
           ),
           foregroundPainter: PixelatedBorderPainter(
-            borderColor: _greenBorder,
+            borderColor: colors.primaryHover,
             borderWidth: 1.5,
             step: s,
           ),
           child: ClipPath(
             clipper: PixelatedClipper(s),
             child: Container(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (voxelIcon != null)
                     AnimatedMinecraftIcon(type: voxelIcon, size: 20)
                   else if (icon != null)
-                    Icon(icon, color: Colors.black, size: 20),
+                    Icon(icon, color: colors.onPrimary, size: 20),
                   const SizedBox(height: 2),
                   Text(
                     label,
-                    style: const TextStyle(
-                      color: Colors.black,
+                    style: TextStyle(
+                      color: colors.onPrimary,
                       fontSize: 9.5,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.5,
@@ -350,36 +450,40 @@ class VvGlobalBottomNav extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (voxelIcon != null)
-            AnimatedMinecraftIcon(type: voxelIcon, size: 20)
-          else if (icon != null)
-            Icon(
-              icon,
-              color: tab == VvNavTab.gallery
-                  ? const Color(0xFF60A5FA)
-                  : palette.textSecondary,
-              size: 20,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (voxelIcon != null)
+              AnimatedMinecraftIcon(type: voxelIcon, size: 20)
+            else if (icon != null)
+              Icon(
+                icon,
+                color: tab == VvNavTab.gallery
+                    ? colors.iceHighlight
+                    : colors.textSecondary,
+                size: 20,
+              ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: TextStyle(
+                color: colors.textSecondary,
+                fontSize: 9.0,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              color: palette.textSecondary,
-              fontSize: 9.0,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  SHARED GLOBAL MINECRAFT SLIDER DRAWER
+//  SHARED GLOBAL SLIDER DRAWER (WITH THEME & FESTIVE SETTINGS)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class VvGlobalDrawer extends StatelessWidget {
@@ -401,36 +505,40 @@ class VvGlobalDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.paddingOf(context).top;
-    final palette = AppPalette(true);
+    final c = WinterColors.of(context);
 
     return Drawer(
-      backgroundColor: palette.drawerBg,
+      backgroundColor: c.drawerBg,
       surfaceTintColor: Colors.transparent,
       width: MediaQuery.of(context).size.width > 420
           ? 320
           : MediaQuery.of(context).size.width * 0.82,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.horizontal(right: Radius.circular(20)),
+        borderRadius: BorderRadius.horizontal(right: Radius.circular(24)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Drawer Header with Hero Sunset Banner & Project Title
-          _buildDrawerHeader(context, topPadding, palette),
-
-          // 2. Navigation items
+          _buildDrawerHeader(context, topPadding, c),
           Expanded(
             child: ListView(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
               children: [
-                _buildSectionLabel('EDITOR & TOOLS', palette),
+                _buildSectionLabel('THEME & FESTIVE SETTINGS', c),
+                const SizedBox(height: 6),
+                _buildThemeControlsCard(context, c),
+                const SizedBox(height: 14),
+                Divider(color: c.divider, height: 1),
+                const SizedBox(height: 14),
+
+                _buildSectionLabel('EDITOR & TOOLS', c),
                 const SizedBox(height: 6),
                 _drawerTile(
-                  palette: palette,
+                  colors: c,
                   icon: Icons.tune_rounded,
-                  iconColor: const Color(0xFF22C55E),
+                  iconColor: c.isWinter ? c.primary : c.primary,
                   title: 'Shader Editor',
                   onTap: () {
                     Navigator.pop(context);
@@ -438,9 +546,9 @@ class VvGlobalDrawer extends StatelessWidget {
                   },
                 ),
                 _drawerTile(
-                  palette: palette,
+                  colors: c,
                   voxelIcon: VoxelIconType.chest,
-                  iconColor: const Color(0xFF38BDF8),
+                  iconColor: c.iceHighlight,
                   title: 'My Shaders',
                   onTap: () {
                     Navigator.pop(context);
@@ -450,9 +558,9 @@ class VvGlobalDrawer extends StatelessWidget {
                   },
                 ),
                 _drawerTile(
-                  palette: palette,
+                  colors: c,
                   voxelIcon: VoxelIconType.enchantedBook,
-                  iconColor: const Color(0xFFF59E0B),
+                  iconColor: c.accentGoldText,
                   title: 'Shader Presets',
                   onTap: () {
                     Navigator.pop(context);
@@ -462,9 +570,9 @@ class VvGlobalDrawer extends StatelessWidget {
                   },
                 ),
                 _drawerTile(
-                  palette: palette,
+                  colors: c,
                   icon: Icons.file_upload_rounded,
-                  iconColor: const Color(0xFFA855F7),
+                  iconColor: c.secondaryText,
                   title: 'Upload & Edit Pack',
                   onTap: () {
                     Navigator.pop(context);
@@ -472,9 +580,9 @@ class VvGlobalDrawer extends StatelessWidget {
                   },
                 ),
                 _drawerTile(
-                  palette: palette,
+                  colors: c,
                   icon: Icons.help_outline_rounded,
-                  iconColor: const Color(0xFF38BDF8),
+                  iconColor: c.iceHighlight,
                   title: 'Activation Guide',
                   onTap: () {
                     Navigator.pop(context);
@@ -483,15 +591,15 @@ class VvGlobalDrawer extends StatelessWidget {
                 ),
 
                 const SizedBox(height: 14),
-                Divider(color: palette.divider, height: 1),
+                Divider(color: c.divider, height: 1),
                 const SizedBox(height: 14),
 
-                _buildSectionLabel('LEGAL & POLICIES', palette),
+                _buildSectionLabel('LEGAL & POLICIES', c),
                 const SizedBox(height: 6),
                 _drawerTile(
-                  palette: palette,
+                  colors: c,
                   icon: Icons.shield_outlined,
-                  iconColor: const Color(0xFF2DD4BF),
+                  iconColor: c.secondaryText,
                   title: 'Privacy Policy',
                   onTap: () {
                     Navigator.pop(context);
@@ -499,9 +607,9 @@ class VvGlobalDrawer extends StatelessWidget {
                   },
                 ),
                 _drawerTile(
-                  palette: palette,
+                  colors: c,
                   icon: Icons.description_outlined,
-                  iconColor: const Color(0xFF818CF8),
+                  iconColor: c.iceHighlight,
                   title: 'Terms of Service',
                   onTap: () {
                     Navigator.pop(context);
@@ -509,9 +617,9 @@ class VvGlobalDrawer extends StatelessWidget {
                   },
                 ),
                 _drawerTile(
-                  palette: palette,
+                  colors: c,
                   icon: Icons.verified_user_outlined,
-                  iconColor: const Color(0xFFF59E0B),
+                  iconColor: c.accentGoldText,
                   title: 'Trademark & Notice',
                   onTap: () {
                     Navigator.pop(context);
@@ -522,9 +630,9 @@ class VvGlobalDrawer extends StatelessWidget {
                   },
                 ),
                 _drawerTile(
-                  palette: palette,
+                  colors: c,
                   icon: Icons.code_rounded,
-                  iconColor: const Color(0xFF94A3B8),
+                  iconColor: c.textSecondary,
                   title: 'Open Source Licenses',
                   onTap: () {
                     Navigator.pop(context);
@@ -538,35 +646,36 @@ class VvGlobalDrawer extends StatelessWidget {
             ),
           ),
 
-          // 3. Drawer Footer: "Created by Piglix Labs"
+          // Footer: "Created by Piglix Labs"
           Container(
-            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
             decoration: BoxDecoration(
-              color: palette.drawerBg,
-              border: Border(
-                top: BorderSide(color: palette.border, width: 1.0),
-              ),
+              color: c.drawerBg,
+              border: Border(top: BorderSide(color: c.border, width: 1.0)),
             ),
             child: SafeArea(
               top: false,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF22C55E),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Color(0xFF22C55E),
-                          blurRadius: 6,
-                          spreadRadius: 1,
-                        ),
-                      ],
+                  if (c.isWinter)
+                    WinterSnowflakeIcon(size: 14, color: c.accentGold)
+                  else
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: c.primary,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: c.primary,
+                            blurRadius: 6,
+                            spreadRadius: 1,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                   const SizedBox(width: 8),
                   RichText(
                     text: TextSpan(
@@ -578,15 +687,15 @@ class VvGlobalDrawer extends StatelessWidget {
                         TextSpan(
                           text: 'Created by ',
                           style: TextStyle(
-                            color: palette.textSecondary,
+                            color: c.textSecondary,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
-                        const TextSpan(
+                        TextSpan(
                           text: 'Piglix Labs',
                           style: TextStyle(
-                            color: Color(0xFF22C55E),
-                            fontWeight: FontWeight.w600,
+                            color: c.isWinter ? c.primary : c.primary,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -601,53 +710,172 @@ class VvGlobalDrawer extends StatelessWidget {
     );
   }
 
+  Widget _buildThemeControlsCard(BuildContext context, WinterColors c) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        AppThemeController.isWinterTheme,
+        AppThemeController.isDarkMode,
+        AppThemeController.festiveEffectsEnabled,
+      ]),
+      builder: (context, _) {
+        final isWinter = AppThemeController.isWinterTheme.value;
+        final isDark = AppThemeController.isDarkMode.value;
+        final festive = AppThemeController.festiveEffectsEnabled.value;
+
+        return Container(
+          decoration: WinterDecorations.frostedCard(c, elevated: true, radius: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Column(
+            children: [
+              _settingsSwitchRow(
+                colors: c,
+                icon: Icons.ac_unit_rounded,
+                iconColor: isWinter ? c.accentGoldText : c.textSecondary,
+                title: 'Winter-Christmas Theme',
+                subtitle: isWinter ? 'Festive palette active' : 'Default Obsidian',
+                value: isWinter,
+                onChanged: AppThemeController.setWinterTheme,
+              ),
+              Divider(color: c.divider, height: 1),
+              _settingsSwitchRow(
+                colors: c,
+                icon: isDark ? Icons.nights_stay_rounded : Icons.wb_sunny_rounded,
+                iconColor: isDark ? c.iceHighlight : c.accentGoldText,
+                title: isDark ? 'Winter Night (Dark)' : 'Frosty Day (Light)',
+                subtitle: 'Switch light / dark surface',
+                value: isDark,
+                onChanged: (v) =>
+                    v ? AppThemeController.setDark() : AppThemeController.setLight(),
+              ),
+              Divider(color: c.divider, height: 1),
+              _settingsSwitchRow(
+                colors: c,
+                icon: Icons.auto_awesome_rounded,
+                iconColor: c.secondaryText,
+                title: 'Festive Effects',
+                subtitle: festive
+                    ? 'Snowfall, lights & ornaments on'
+                    : 'All decorations disabled',
+                value: festive,
+                onChanged: AppThemeController.setFestiveEffects,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _settingsSwitchRow({
+    required WinterColors colors,
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return InkWell(
+      onTap: () => onChanged(!value),
+      borderRadius: BorderRadius.circular(10),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+          child: Row(
+            children: [
+              Icon(icon, color: iconColor, size: 19),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: colors.textPrimary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: colors.textSecondary,
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: value,
+                onChanged: onChanged,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildDrawerHeader(
     BuildContext context,
     double topPadding,
-    AppPalette palette,
+    WinterColors c,
   ) {
     return Container(
       height: 180 + topPadding,
       decoration: BoxDecoration(
-        color: palette.surface,
-        border: Border(bottom: BorderSide(color: palette.border, width: 1.2)),
+        color: c.surfaceSolid,
+        border: Border(bottom: BorderSide(color: c.border, width: 1.2)),
       ),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // 1. Hero Sunset Landscape image
           Image.asset(
             'assets/hero_sunset.webp',
             fit: BoxFit.cover,
             cacheWidth: 720,
             errorBuilder: (context, error, stackTrace) =>
-                Container(color: palette.surface),
+                Container(color: c.surfaceSolid),
           ),
-
-          // 2. Dark Gradient overlay fading into drawer background
           Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Colors.black.withValues(alpha: 0.35),
-                  palette.drawerBg.withValues(alpha: 0.55),
-                  palette.drawerBg,
+                  c.bannerOverlayTop,
+                  c.drawerBg.withValues(alpha: 0.62),
+                  c.drawerBg,
                 ],
                 stops: const [0.0, 0.45, 1.0],
               ),
             ),
           ),
-
-          // 3. Header content
+          if (c.isWinter)
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 140,
+              child: WinterAuroraHeader(height: 140),
+            ),
+          if (c.isWinter)
+            const Positioned(
+              top: 10,
+              left: 8,
+              child: WinterHollyCorner(size: 32),
+            ),
           Padding(
             padding: EdgeInsets.fromLTRB(16, topPadding + 12, 16, 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // Top Row: Close button on right
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
@@ -655,26 +883,27 @@ class VvGlobalDrawer extends StatelessWidget {
                       onTap: () => Navigator.pop(context),
                       behavior: HitTestBehavior.opaque,
                       child: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: const Color(
-                            0xFF0E1722,
-                          ).withValues(alpha: 0.85),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white24, width: 1),
-                        ),
-                        child: const Icon(
-                          Icons.close_rounded,
-                          color: Colors.white,
-                          size: 18,
+                        width: 48,
+                        height: 48,
+                        alignment: Alignment.center,
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: c.surfaceSolid.withValues(alpha: 0.88),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: c.borderStrong, width: 1),
+                          ),
+                          child: Icon(
+                            Icons.close_rounded,
+                            color: c.textPrimary,
+                            size: 18,
+                          ),
                         ),
                       ),
                     ),
                   ],
                 ),
-
-                // Bottom Identity: Clean Project Title & Subtitle Badge
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -682,21 +911,25 @@ class VvGlobalDrawer extends StatelessWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (c.isWinter) ...[
+                          WinterSnowflakeIcon(size: 18, color: c.accentGold),
+                          const SizedBox(width: 6),
+                        ],
                         Text(
                           'Shader ',
                           style: TextStyle(
-                            color: palette.textPrimary,
+                            color: c.textPrimary,
                             fontSize: 22,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                             letterSpacing: -0.4,
                           ),
                         ),
-                        const Text(
+                        Text(
                           'Generator',
                           style: TextStyle(
-                            color: Color(0xFF22C55E),
+                            color: c.primary,
                             fontSize: 22,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                             letterSpacing: -0.4,
                           ),
                         ),
@@ -706,7 +939,7 @@ class VvGlobalDrawer extends StatelessWidget {
                     Text(
                       'FOR MINECRAFT PE • BEDROCK RTX',
                       style: TextStyle(
-                        color: palette.textSecondary,
+                        color: c.textSecondary,
                         fontSize: 9.5,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 1.2,
@@ -722,15 +955,15 @@ class VvGlobalDrawer extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionLabel(String label, AppPalette palette) {
+  Widget _buildSectionLabel(String label, WinterColors c) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
       child: Text(
         label,
         style: TextStyle(
-          color: palette.textSecondary,
+          color: c.textSecondary,
           fontSize: 10.5,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
           letterSpacing: 1.5,
         ),
       ),
@@ -738,52 +971,55 @@ class VvGlobalDrawer extends StatelessWidget {
   }
 
   Widget _drawerTile({
-    required AppPalette palette,
+    required WinterColors colors,
     IconData? icon,
     VoxelIconType? voxelIcon,
-    Color iconColor = const Color(0xFF22C55E),
+    required Color iconColor,
     required String title,
     required VoidCallback onTap,
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: palette.cardElevated,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: palette.borderMuted, width: 1.0),
+        color: colors.cardElevated,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.border, width: 1.0),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           splashColor: iconColor.withValues(alpha: 0.15),
           highlightColor: iconColor.withValues(alpha: 0.08),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-            child: Row(
-              children: [
-                if (voxelIcon != null)
-                  AnimatedMinecraftIcon(type: voxelIcon, size: 21)
-                else if (icon != null)
-                  Icon(icon, color: iconColor, size: 21),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      color: palette.textPrimary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  if (voxelIcon != null)
+                    AnimatedMinecraftIcon(type: voxelIcon, size: 21)
+                  else if (icon != null)
+                    Icon(icon, color: iconColor, size: 21),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        color: colors.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-                Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  color: palette.textSecondary.withValues(alpha: 0.5),
-                  size: 13,
-                ),
-              ],
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    color: colors.textSecondary.withValues(alpha: 0.55),
+                    size: 13,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -46,8 +46,7 @@ class NetherPortalTimeline {
   static const double frameStartSec = 0.15;
   static const double blockStaggerSec = 0.20;
   static const double blockIgniteDurSec = 0.28;
-  static const double frameCompleteSec =
-      frameStartSec + (blockCount - 1) * blockStaggerSec + blockIgniteDurSec;
+  static const double frameCompleteSec = 3.03;
   static const double pulseStartSec = 3.05;
   static const double pulseDurSec = 0.45;
   static const double interiorStartSec = 3.35;
@@ -76,20 +75,19 @@ class NetherPortalTimeline {
   /// Activation fraction `[0..1]` for frame block [blockIndex] at time [t].
   static double blockIgniteProgress(int blockIndex, double t) {
     final start = frameStartSec + blockIndex * blockStaggerSec;
-    return ((t - start) / blockIgniteDurSec).clamp(0.0, 1.0);
+    return (((t - start) + 1e-9) / blockIgniteDurSec).clamp(0.0, 1.0);
   }
 
   /// True once all 14 obsidian frame blocks have locked & illuminated.
-  static bool isFrameComplete(double t) => t >= frameCompleteSec;
+  static bool isFrameComplete(double t) => t + 1e-9 >= frameCompleteSec;
 
   /// Smooth `[0..1..0]` energy surge across the completed frame strictly after
   /// all 14 blocks lock ([pulseStartSec] >= [frameCompleteSec]).
   static double framePulse(double t) {
     if (t < pulseStartSec || t > pulseStartSec + pulseDurSec) return 0.0;
-    return math.sin(((t - pulseStartSec) / pulseDurSec) * math.pi).clamp(
-      0.0,
-      1.0,
-    );
+    return math
+        .sin(((t - pulseStartSec) / pulseDurSec) * math.pi)
+        .clamp(0.0, 1.0);
   }
 
   /// Portal interior activation `[0..1]`; stays `0.0` until after frame locks.
@@ -200,13 +198,17 @@ class AdaptivePortalQualityController {
     if (_ignoreUntil != null && ts.isBefore(_ignoreUntil!)) {
       return false;
     }
+    if (!_cooldownElapsed(ts)) {
+      // Do not accumulate stale streaks while waiting out transition cooldown.
+      _slowStreak = 0;
+      _healthyStreak = 0;
+      return false;
+    }
 
     if (totalSpanUs > slowFrameThresholdUs) {
       _slowStreak++;
       _healthyStreak = 0;
-      if (_slowStreak >= slowStreakRequired &&
-          _cooldownElapsed(ts) &&
-          _tier != PortalQualityTier.low) {
+      if (_slowStreak >= slowStreakRequired && _tier != PortalQualityTier.low) {
         _tier = _tier == PortalQualityTier.high
             ? PortalQualityTier.balanced
             : PortalQualityTier.low;
@@ -222,7 +224,6 @@ class AdaptivePortalQualityController {
       _slowStreak = 0;
       if (_healthyStreak >= healthyStreakRequired &&
           _recoveryCount < maxRecoveries &&
-          _cooldownElapsed(ts) &&
           _tier != PortalQualityTier.high) {
         _tier = _tier == PortalQualityTier.low
             ? PortalQualityTier.balanced

@@ -1776,21 +1776,31 @@ void main() {
           expect(isInterior, isFalse);
         }
 
-        // Before frame finishes, portal interior stays completely inactive
+        // Before frame finishes (t = 3.02 < 3.03), pulse and interior stay strictly inactive
         expect(NetherPortalTimeline.blockIgniteProgress(0, 0.45), 1.0);
         expect(NetherPortalTimeline.blockIgniteProgress(13, 0.45), 0.0);
-        expect(NetherPortalTimeline.isFrameComplete(2.8), isFalse);
-        expect(NetherPortalTimeline.portalActivation(2.8), 0.0);
-
-        // Once frame completes, energy pulses and interior activates cleanly
         expect(
-          NetherPortalTimeline.isFrameComplete(
-            NetherPortalTimeline.frameCompleteSec,
-          ),
-          isTrue,
+          NetherPortalTimeline.pulseStartSec,
+          greaterThanOrEqualTo(NetherPortalTimeline.frameCompleteSec),
         );
-        expect(NetherPortalTimeline.framePulse(3.20), greaterThan(0.5));
-        expect(NetherPortalTimeline.portalActivation(3.95), 1.0);
+        expect(
+          NetherPortalTimeline.interiorStartSec,
+          greaterThan(NetherPortalTimeline.frameCompleteSec),
+        );
+        expect(NetherPortalTimeline.isFrameComplete(3.02), isFalse);
+        expect(NetherPortalTimeline.framePulse(3.02), 0.0);
+        expect(NetherPortalTimeline.portalActivation(3.02), 0.0);
+
+        // At exact frame completion (3.03s): all 14 blocks locked, pulse/interior still 0 before 3.05s
+        expect(NetherPortalTimeline.isFrameComplete(3.03), isTrue);
+        expect(NetherPortalTimeline.blockIgniteProgress(13, 3.03), 1.0);
+        expect(NetherPortalTimeline.framePulse(3.03), 0.0);
+        expect(NetherPortalTimeline.portalActivation(3.03), 0.0);
+
+        // Complete-frame energy lock pulse peaks around 3.275s, then interior activates to 1.0 by 4.20s
+        expect(NetherPortalTimeline.framePulse(3.275), greaterThan(0.9));
+        expect(NetherPortalTimeline.portalActivation(3.30), 0.0);
+        expect(NetherPortalTimeline.portalActivation(4.25), 1.0);
 
         // Progress bar never reports 100% prior to backend completion
         expect(
@@ -1825,6 +1835,87 @@ void main() {
         expect(bal.maxDust, lessThan(high.maxDust));
         expect(low.blockHalos, isFalse);
         expect(low.animateDots, isFalse);
+      },
+    );
+
+    test(
+      'AdaptivePortalQualityController enforces hysteresis, cooldown, resume grace, and bounded recovery',
+      () {
+        var now = DateTime(2026, 12, 15, 0, 0, 0);
+        final ctrl = AdaptivePortalQualityController();
+        expect(ctrl.tier, PortalQualityTier.high);
+
+        // Transient 5 slow frames stay on high (requires 6 consecutive >22ms)
+        for (var i = 0; i < 5; i++) {
+          expect(ctrl.recordFrameSpanUs(25000, now: now), isFalse);
+        }
+        // Neutral 18ms frame resets slow streak (deadband hysteresis)
+        expect(ctrl.recordFrameSpanUs(18000, now: now), isFalse);
+        expect(ctrl.slowStreak, 0);
+        expect(ctrl.tier, PortalQualityTier.high);
+
+        // 6 sustained slow frames step down high -> balanced
+        for (var i = 0; i < 5; i++) {
+          expect(ctrl.recordFrameSpanUs(26000, now: now), isFalse);
+        }
+        expect(ctrl.recordFrameSpanUs(26000, now: now), isTrue);
+        expect(ctrl.tier, PortalQualityTier.balanced);
+
+        // Immediate slow frames during 4s cooldown do NOT oscillate / double-drop
+        now = now.add(const Duration(seconds: 2));
+        for (var i = 0; i < 10; i++) {
+          expect(ctrl.recordFrameSpanUs(28000, now: now), isFalse);
+        }
+        expect(ctrl.tier, PortalQualityTier.balanced);
+
+        // After cooldown (>=4s), 6 slow frames drop balanced -> low
+        now = now.add(const Duration(seconds: 3));
+        for (var i = 0; i < 5; i++) {
+          expect(ctrl.recordFrameSpanUs(28000, now: now), isFalse);
+        }
+        expect(ctrl.recordFrameSpanUs(28000, now: now), isTrue);
+        expect(ctrl.tier, PortalQualityTier.low);
+
+        // Resume grace ignores slow frames within 500ms of resume
+        ctrl.onBackgrounded();
+        ctrl.onResumed(now);
+        for (var i = 0; i < 10; i++) {
+          expect(
+            ctrl.recordFrameSpanUs(
+              35000,
+              now: now.add(const Duration(milliseconds: 200)),
+            ),
+            isFalse,
+          );
+        }
+
+        // Sustained <=15ms frames after cooldown recover low -> balanced -> high (max 2 recoveries)
+        now = now.add(const Duration(seconds: 5));
+        for (var i = 0; i < 29; i++) {
+          expect(ctrl.recordFrameSpanUs(12000, now: now), isFalse);
+        }
+        expect(ctrl.recordFrameSpanUs(12000, now: now), isTrue);
+        expect(ctrl.tier, PortalQualityTier.balanced);
+
+        now = now.add(const Duration(seconds: 5));
+        for (var i = 0; i < 29; i++) {
+          expect(ctrl.recordFrameSpanUs(12000, now: now), isFalse);
+        }
+        expect(ctrl.recordFrameSpanUs(12000, now: now), isTrue);
+        expect(ctrl.tier, PortalQualityTier.high);
+        expect(ctrl.recoveryCount, 2);
+
+        // Further slow-then-fast cycle stays locked against repeated recovery oscillation
+        now = now.add(const Duration(seconds: 5));
+        for (var i = 0; i < 6; i++) {
+          ctrl.recordFrameSpanUs(25000, now: now);
+        }
+        expect(ctrl.tier, PortalQualityTier.balanced);
+        now = now.add(const Duration(seconds: 5));
+        for (var i = 0; i < 35; i++) {
+          expect(ctrl.recordFrameSpanUs(11000, now: now), isFalse);
+        }
+        expect(ctrl.tier, PortalQualityTier.balanced);
       },
     );
 

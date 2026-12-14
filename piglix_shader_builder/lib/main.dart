@@ -7,6 +7,7 @@ import 'new_ui.dart';
 import 'theme_controller.dart';
 import 'my_shaders_screen.dart';
 import 'analytics_service.dart';
+import 'features/ai_shader_studio/services/ai_auth_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -93,6 +94,7 @@ Future<void> _initStartupServices() async {
   unawaited(AppThemeController.init());
   unawaited(AnalyticsService.init());
   unawaited(UserShaderStore.init());
+  unawaited(AiAuthService.warmUpSilently());
 }
 
 class PiglixProApp extends StatelessWidget {

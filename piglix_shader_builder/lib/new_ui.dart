@@ -12,11 +12,14 @@ import 'my_shaders_screen.dart';
 import 'theme_controller.dart';
 import 'shader_presets.dart';
 import 'vv_draft_store.dart';
+import 'vv_config.dart';
 import 'vv_import.dart';
 import 'vv_shader_editor.dart';
 import 'vv_guide_modal.dart';
 import 'analytics_service.dart';
 import 'vv_global_nav_bar.dart';
+import 'features/ai_shader_studio/ai_shader_studio_screen.dart';
+import 'features/ai_shader_studio/widgets/ai_home_entry_card.dart';
 
 export 'vv_shader_editor.dart' show ShaderEditorScreen;
 
@@ -307,6 +310,44 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
     );
   }
 
+  Future<void> _openAiStudio() async {
+    final safeName = _shaderNameCtrl.text.trim().isEmpty
+        ? 'Piglix Shader'
+        : _shaderNameCtrl.text.trim();
+    VVShaderConfig baseConfig = VVShaderConfig(packName: safeName);
+
+    final uploaded = _uploadedShaderBytes;
+    if (uploaded != null && uploaded.isNotEmpty) {
+      try {
+        final archive = await compute(_decodeZipBytesWorker, uploaded);
+        final parsed = parseVVPackFromArchive(archive, fallbackName: safeName);
+        baseConfig = parsed.config.copyWith(packName: safeName);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+
+    unawaited(
+      fastPush(context, _buildAiStudioScreen(baseConfig, entrySource: 'home')),
+    );
+  }
+
+  AiShaderStudioScreen _buildAiStudioScreen(
+    VVShaderConfig baseConfig, {
+    String entrySource = 'home',
+  }) {
+    return AiShaderStudioScreen(
+      initialConfig: baseConfig,
+      uploadedShaderBytes: _uploadedShaderBytes,
+      uploadedShaderName: _uploadedShaderName,
+      uploadedLogoBytes: _uploadedLogoBytes,
+      entrySource: entrySource,
+      onOpenBuilder: _openEditor,
+      savedPageBuilder: (_) => _buildMyShadersScreen(),
+      presetsPageBuilder: (_) => _buildPresetsScreen(),
+      onOpenUpload: _uploadAndParseShader,
+    );
+  }
+
   Widget _buildMyShadersScreen() {
     return MyShadersScreen(
       onEditShader: (name) {
@@ -376,6 +417,14 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
         );
       },
       onStartNew: _openEditor,
+      aiPageBuilder: (_) => _buildAiStudioScreen(
+        VVShaderConfig(
+          packName: _shaderNameCtrl.text.trim().isEmpty
+              ? 'Piglix Shader'
+              : _shaderNameCtrl.text.trim(),
+        ),
+        entrySource: 'saved_nav',
+      ),
       presetsPageBuilder: (_) => _buildPresetsScreen(),
       onOpenSettings: () {
         _scaffoldKey.currentState?.openDrawer();
@@ -414,6 +463,14 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
         );
       },
       onOpenBuilder: _openEditor,
+      aiPageBuilder: (_) => _buildAiStudioScreen(
+        VVShaderConfig(
+          packName: _shaderNameCtrl.text.trim().isEmpty
+              ? 'Piglix Shader'
+              : _shaderNameCtrl.text.trim(),
+        ),
+        entrySource: 'presets_nav',
+      ),
       galleryPageBuilder: (_) => _buildMyShadersScreen(),
       onOpenUpload: _uploadAndParseShader,
     );
@@ -526,6 +583,7 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
       drawer: VvGlobalDrawer(
         currentTab: VvNavTab.home,
         onOpenEditor: _openEditor,
+        onOpenAiStudio: _openAiStudio,
         onOpenMyShaders: _openMyShaders,
         onOpenPresets: _openPresetsPage,
         onOpenUpload: _uploadAndParseShader,
@@ -572,6 +630,7 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
 
           // 2. Main Scrollable Content
           SafeArea(
+            bottom: false,
             child: Column(
               children: [
                 // Top App Bar: 3-line menu button on left + Piglix Studio title
@@ -582,7 +641,7 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final avail = constraints.maxHeight;
-                      const baseContentHeight = 580.0;
+                      const baseContentHeight = 648.0;
                       final textScale = MediaQuery.textScalerOf(
                         context,
                       ).scale(1.0);
@@ -609,12 +668,25 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
                                   const Spacer(),
                                   _buildHeroTextSection(palette),
                                   const SizedBox(height: 10),
-                                  _buildStartBuildingButton(),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _buildStartBuildingButton(),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: AiHomeEntryCard(
+                                          palette: palette,
+                                          onTap: _openAiStudio,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                   const SizedBox(height: 10),
                                   _buildQuickActionCards(palette),
-                                  const SizedBox(height: 10),
+                                  const SizedBox(height: 8),
                                   _buildShaderNameSection(palette),
-                                  const SizedBox(height: 16),
+                                  const SizedBox(height: 12),
                                   _buildUploadCards(palette),
                                   const SizedBox(height: 10),
                                 ],
@@ -626,13 +698,13 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
                     },
                   ),
                 ),
-                // Fixed Bottom Navigation Bar matching reference
-                _buildBottomNavBar(palette),
+                // Spacer between form and bottomNavigationBar
               ],
             ),
           ),
         ],
       ),
+      bottomNavigationBar: _buildBottomNavBar(palette),
     );
   }
 
@@ -871,22 +943,26 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
                   ),
                 ),
                 alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: const Text(
-                  'START GENERATING',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                    shadows: [
-                      Shadow(
-                        color: Colors.black54,
-                        blurRadius: 4,
-                        offset: Offset(0, 1.5),
-                      ),
-                    ],
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: const Text(
+                    'START GENERATING',
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 15.0,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.7,
+                      shadows: [
+                        Shadow(
+                          color: Colors.black54,
+                          blurRadius: 4,
+                          offset: Offset(0, 1.5),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1417,9 +1493,9 @@ class _PiglixHomeScreenState extends State<PiglixHomeScreen> {
       currentTab: VvNavTab.home,
       onOpenHome: () {},
       onOpenBuilder: _openEditor,
-      onOpenGallery: _openMyShaders,
+      onOpenAi: _openAiStudio,
+      onOpenSaved: _openMyShaders,
       onOpenPresets: _openPresetsPage,
-      onOpenSettings: () => _scaffoldKey.currentState?.openDrawer(),
     );
   }
 }

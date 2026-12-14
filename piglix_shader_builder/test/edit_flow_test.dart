@@ -209,10 +209,11 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        // In the editor: tap Home button
-        final homeBtn = find.byKey(const Key('vv_home_btn'));
-        expect(homeBtn, findsOneWidget);
-        await tester.tap(homeBtn);
+        // In the editor: top Home button is removed and shared bottom HOME nav item triggers Discard dialog
+        expect(find.byKey(const Key('vv_home_btn')), findsNothing);
+        final homeNavBtn = find.text('HOME');
+        expect(homeNavBtn, findsOneWidget);
+        await tester.tap(homeNavBtn);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
@@ -232,8 +233,8 @@ void main() {
         expect(find.text(preset.name), findsOneWidget);
         expect(popped, isFalse);
 
-        // Tap Home button again -> Discard
-        await tester.tap(homeBtn);
+        // Tap bottom HOME nav item again -> Discard
+        await tester.tap(homeNavBtn);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Discard Edits?'), findsOneWidget);

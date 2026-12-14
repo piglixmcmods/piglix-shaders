@@ -126,4 +126,145 @@ class AnalyticsService {
       _log('[AnalyticsService] logEvent $name error: $e');
     }
   }
+
+  // ── AI Shader Studio Experiment Events (non-sensitive metadata only) ──────
+
+  static Future<void> logAiStudioOpened({
+    required int remainingCredits,
+    required String source,
+    String experimentVersion = 'v1',
+  }) async {
+    await logEvent(
+      name: 'ai_studio_opened',
+      parameters: {
+        'remaining_credits': remainingCredits,
+        'source': source,
+        'experiment_version': experimentVersion,
+      },
+    );
+  }
+
+  static Future<void> logAiPromptSubmitted({
+    required int remainingCredits,
+    required int promptLength,
+    String experimentVersion = 'v1',
+  }) async {
+    await logEvent(
+      name: 'ai_prompt_submitted',
+      parameters: {
+        'remaining_credits': remainingCredits,
+        'prompt_length': promptLength,
+        'experiment_version': experimentVersion,
+      },
+    );
+  }
+
+  static Future<void> logAiGenerationSuccess({
+    required int remainingCredits,
+    required int totalUsed,
+    required List<String> modifiedCategories,
+    required String modelId,
+    required int durationMs,
+    String experimentVersion = 'v1',
+  }) async {
+    await logEvent(
+      name: 'ai_generation_success',
+      parameters: {
+        'remaining_credits': remainingCredits,
+        'total_used': totalUsed,
+        'modified_categories': modifiedCategories.join(','),
+        'model_id': modelId,
+        'duration_ms': durationMs,
+        'experiment_version': experimentVersion,
+      },
+    );
+  }
+
+  static Future<void> logAiGenerationFailed({
+    required int remainingCredits,
+    required String errorCode,
+    required int durationMs,
+    String experimentVersion = 'v1',
+  }) async {
+    await logEvent(
+      name: 'ai_generation_failed',
+      parameters: {
+        'remaining_credits': remainingCredits,
+        'error_code': errorCode,
+        'duration_ms': durationMs,
+        'experiment_version': experimentVersion,
+      },
+    );
+  }
+
+  static Future<void> logAiPatchPreviewed({
+    required List<String> modifiedCategories,
+    required int changeCount,
+    String experimentVersion = 'v1',
+  }) async {
+    await logEvent(
+      name: 'ai_patch_previewed',
+      parameters: {
+        'modified_categories': modifiedCategories.join(','),
+        'change_count': changeCount,
+        'experiment_version': experimentVersion,
+      },
+    );
+  }
+
+  static Future<void> logAiPatchApplied({
+    required List<String> modifiedCategories,
+    required int changeCount,
+    String experimentVersion = 'v1',
+  }) async {
+    await logEvent(
+      name: 'ai_patch_applied',
+      parameters: {
+        'modified_categories': modifiedCategories.join(','),
+        'change_count': changeCount,
+        'experiment_version': experimentVersion,
+      },
+    );
+  }
+
+  static Future<void> logAiPatchDiscarded({
+    required List<String> modifiedCategories,
+    String experimentVersion = 'v1',
+  }) async {
+    await logEvent(
+      name: 'ai_patch_discarded',
+      parameters: {
+        'modified_categories': modifiedCategories.join(','),
+        'experiment_version': experimentVersion,
+      },
+    );
+  }
+
+  static Future<void> logAiCreditsExhausted({
+    required int totalUsed,
+    String experimentVersion = 'v1',
+  }) async {
+    await logEvent(
+      name: 'ai_credits_exhausted',
+      parameters: {
+        'total_used': totalUsed,
+        'experiment_version': experimentVersion,
+      },
+    );
+  }
+
+  static Future<void> logAiCreditInterestSubmitted({
+    required bool interested,
+    required int totalUsed,
+    String experimentVersion = 'v1',
+  }) async {
+    await logEvent(
+      name: 'ai_credit_interest_submitted',
+      parameters: {
+        'interested': interested ? 1 : 0,
+        'total_used': totalUsed,
+        'experiment_version': experimentVersion,
+      },
+    );
+  }
 }

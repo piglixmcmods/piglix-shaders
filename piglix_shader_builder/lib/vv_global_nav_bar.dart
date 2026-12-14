@@ -12,27 +12,40 @@ import 'vv_guide_modal.dart';
 //  NAVIGATION TABS ENUM
 // ─────────────────────────────────────────────────────────────────────────────
 
-enum VvNavTab { home, builder, gallery, presets, settings }
+enum VvNavTab { home, builder, ai, saved, presets }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  ULTRA-FAST & SMOOTH ROUTE TRANSITION (150ms cross-fade)
+//  SMOOTH GPU-COMPOSITED ROUTE TRANSITION (220ms fade + subtle slide)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class FastNavRoute<T> extends PageRouteBuilder<T> {
   final Widget child;
 
+  static final Animatable<double> _opacityTween = CurveTween(
+    curve: Curves.easeOutCubic,
+  );
+  static final Animatable<Offset> _slideTween = Tween<Offset>(
+    begin: const Offset(0, 0.02),
+    end: Offset.zero,
+  ).chain(CurveTween(curve: Curves.easeOutCubic));
+
   FastNavRoute({required this.child, super.settings})
     : super(
-        pageBuilder: (context, animation, secondaryAnimation) => child,
-        transitionDuration: const Duration(milliseconds: 150),
-        reverseTransitionDuration: const Duration(milliseconds: 130),
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            RepaintBoundary(child: child),
+        transitionDuration: const Duration(milliseconds: 220),
+        reverseTransitionDuration: const Duration(milliseconds: 180),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-            reverseCurve: Curves.easeInCubic,
+          if (MediaQuery.disableAnimationsOf(context)) {
+            return child;
+          }
+          return FadeTransition(
+            opacity: animation.drive(_opacityTween),
+            child: SlideTransition(
+              position: animation.drive(_slideTween),
+              child: child,
+            ),
           );
-          return FadeTransition(opacity: curved, child: child);
         },
       );
 }
@@ -187,18 +200,20 @@ class VvGlobalBottomNav extends StatelessWidget {
   final VvNavTab currentTab;
   final VoidCallback? onOpenHome;
   final VoidCallback? onOpenBuilder;
+  final VoidCallback? onOpenAi;
+  final VoidCallback? onOpenSaved;
   final VoidCallback? onOpenGallery;
   final VoidCallback? onOpenPresets;
-  final VoidCallback? onOpenSettings;
 
   const VvGlobalBottomNav({
     super.key,
     required this.currentTab,
     this.onOpenHome,
     this.onOpenBuilder,
+    this.onOpenAi,
+    this.onOpenSaved,
     this.onOpenGallery,
     this.onOpenPresets,
-    this.onOpenSettings,
   });
 
   static const Color _green = Color(0xFF22C55E);
@@ -206,83 +221,93 @@ class VvGlobalBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mqInset = MediaQuery.viewInsetsOf(context).bottom;
+    final viewInset = View.maybeOf(context)?.viewInsets.bottom ?? 0.0;
+    if (mqInset > 0 || viewInset > 0) {
+      return const SizedBox.shrink();
+    }
+
     final palette = AppPalette(true);
+    final bottomPad = MediaQuery.paddingOf(context).bottom;
     const s = 3.0;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
+      padding: EdgeInsets.fromLTRB(8, 8, 8, 12 + bottomPad),
       decoration: BoxDecoration(
         color: palette.surface,
         border: Border(top: BorderSide(color: palette.border, width: 1.0)),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           // 1. HOME
-          _buildItem(
-            context: context,
-            tab: VvNavTab.home,
-            icon: Icons.home_rounded,
-            label: 'HOME',
-            s: s,
-            palette: palette,
-            onTap:
-                onOpenHome ??
-                () {
-                  if (currentTab != VvNavTab.home) {
-                    Navigator.popUntil(context, (route) => route.isFirst);
-                  }
-                },
+          Expanded(
+            child: _buildItem(
+              context: context,
+              tab: VvNavTab.home,
+              icon: Icons.home_rounded,
+              label: 'HOME',
+              s: s,
+              palette: palette,
+              onTap:
+                  onOpenHome ??
+                  () {
+                    if (currentTab != VvNavTab.home) {
+                      Navigator.popUntil(context, (route) => route.isFirst);
+                    }
+                  },
+            ),
           ),
 
           // 2. BUILDER
-          _buildItem(
-            context: context,
-            tab: VvNavTab.builder,
-            icon: Icons.inventory_2_rounded,
-            label: 'BUILDER',
-            s: s,
-            palette: palette,
-            onTap: onOpenBuilder,
+          Expanded(
+            child: _buildItem(
+              context: context,
+              tab: VvNavTab.builder,
+              icon: Icons.inventory_2_rounded,
+              label: 'BUILDER',
+              s: s,
+              palette: palette,
+              onTap: onOpenBuilder,
+            ),
           ),
 
-          // 3. GALLERY
-          _buildItem(
-            context: context,
-            tab: VvNavTab.gallery,
-            icon: Icons.map_rounded,
-            label: 'GALLERY',
-            s: s,
-            palette: palette,
-            onTap: onOpenGallery,
+          // 3. AI (Center)
+          Expanded(
+            child: _buildItem(
+              context: context,
+              tab: VvNavTab.ai,
+              icon: Icons.auto_fix_high_rounded,
+              label: 'AI',
+              s: s,
+              palette: palette,
+              onTap: onOpenAi,
+            ),
           ),
 
-          // 4. PRESETS
-          _buildItem(
-            context: context,
-            tab: VvNavTab.presets,
-            voxelIcon: VoxelIconType.enchantedBook,
-            label: 'PRESETS',
-            s: s,
-            palette: palette,
-            onTap: onOpenPresets,
+          // 4. SAVED
+          Expanded(
+            child: _buildItem(
+              context: context,
+              tab: VvNavTab.saved,
+              icon: Icons.map_rounded,
+              label: 'SAVED',
+              s: s,
+              palette: palette,
+              onTap: onOpenSaved ?? onOpenGallery,
+            ),
           ),
 
-          // 5. SETTINGS
-          _buildItem(
-            context: context,
-            tab: VvNavTab.settings,
-            icon: Icons.settings_rounded,
-            label: 'SETTINGS',
-            s: s,
-            palette: palette,
-            onTap: () {
-              if (onOpenSettings != null) {
-                onOpenSettings!();
-              } else {
-                Scaffold.of(context).openDrawer();
-              }
-            },
+          // 5. PRESETS
+          Expanded(
+            child: _buildItem(
+              context: context,
+              tab: VvNavTab.presets,
+              voxelIcon: VoxelIconType.enchantedBook,
+              label: 'PRESETS',
+              s: s,
+              palette: palette,
+              onTap: onOpenPresets,
+            ),
           ),
         ],
       ),
@@ -302,49 +327,79 @@ class VvGlobalBottomNav extends StatelessWidget {
     final isActive = currentTab == tab;
 
     if (isActive) {
-      return GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: CustomPaint(
-          painter: PixelatedCardPainter(
-            fillColor: _green,
-            borderColor: _greenBorder,
-            borderWidth: 1.5,
-            step: s,
-            hasShadow: true,
-          ),
-          foregroundPainter: PixelatedBorderPainter(
-            borderColor: _greenBorder,
-            borderWidth: 1.5,
-            step: s,
-          ),
-          child: ClipPath(
-            clipper: PixelatedClipper(s),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (voxelIcon != null)
-                    AnimatedMinecraftIcon(type: voxelIcon, size: 20)
-                  else if (icon != null)
-                    Icon(icon, color: Colors.black, size: 20),
-                  const SizedBox(height: 2),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.black,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
+      return Center(
+        heightFactor: 1.0,
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: CustomPaint(
+            painter: PixelatedCardPainter(
+              fillColor: _green,
+              borderColor: _greenBorder,
+              borderWidth: 1.5,
+              step: s,
+              hasShadow: true,
+            ),
+            foregroundPainter: PixelatedBorderPainter(
+              borderColor: _greenBorder,
+              borderWidth: 1.5,
+              step: s,
+            ),
+            child: ClipPath(
+              clipper: PixelatedClipper(s),
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 62),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (voxelIcon != null)
+                      AnimatedMinecraftIcon(type: voxelIcon, size: 20)
+                    else if (icon != null)
+                      Icon(icon, color: Colors.black, size: 20),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: Colors.black,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
         ),
       );
+    }
+
+    final Color inactiveColor;
+    switch (tab) {
+      case VvNavTab.home:
+        inactiveColor = const Color(0xFF4ADE80);
+        break;
+      case VvNavTab.builder:
+        inactiveColor = const Color(0xFFF59E0B);
+        break;
+      case VvNavTab.ai:
+        inactiveColor = const Color(0xFFC084FC);
+        break;
+      case VvNavTab.saved:
+        inactiveColor = const Color(0xFF60A5FA);
+        break;
+      case VvNavTab.presets:
+        inactiveColor = palette.textSecondary;
+        break;
     }
 
     return GestureDetector(
@@ -356,20 +411,18 @@ class VvGlobalBottomNav extends StatelessWidget {
           if (voxelIcon != null)
             AnimatedMinecraftIcon(type: voxelIcon, size: 20)
           else if (icon != null)
-            Icon(
-              icon,
-              color: tab == VvNavTab.gallery
-                  ? const Color(0xFF60A5FA)
-                  : palette.textSecondary,
-              size: 20,
-            ),
+            Icon(icon, color: inactiveColor, size: 20),
           const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              color: palette.textSecondary,
-              fontSize: 9.0,
-              fontWeight: FontWeight.w600,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                color: palette.textSecondary,
+                fontSize: 9.0,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -385,6 +438,7 @@ class VvGlobalBottomNav extends StatelessWidget {
 class VvGlobalDrawer extends StatelessWidget {
   final VvNavTab? currentTab;
   final VoidCallback? onOpenEditor;
+  final VoidCallback? onOpenAiStudio;
   final VoidCallback? onOpenMyShaders;
   final VoidCallback? onOpenPresets;
   final VoidCallback? onOpenUpload;
@@ -393,6 +447,7 @@ class VvGlobalDrawer extends StatelessWidget {
     super.key,
     this.currentTab,
     this.onOpenEditor,
+    this.onOpenAiStudio,
     this.onOpenMyShaders,
     this.onOpenPresets,
     this.onOpenUpload,
@@ -439,12 +494,24 @@ class VvGlobalDrawer extends StatelessWidget {
                 ),
                 _drawerTile(
                   palette: palette,
+                  icon: Icons.auto_fix_high_rounded,
+                  iconColor: const Color(0xFFC084FC),
+                  title: 'AI Shader Studio',
+                  onTap: () {
+                    Navigator.pop(context);
+                    if (currentTab != VvNavTab.ai) {
+                      onOpenAiStudio?.call();
+                    }
+                  },
+                ),
+                _drawerTile(
+                  palette: palette,
                   voxelIcon: VoxelIconType.chest,
                   iconColor: const Color(0xFF38BDF8),
                   title: 'My Shaders',
                   onTap: () {
                     Navigator.pop(context);
-                    if (currentTab != VvNavTab.gallery) {
+                    if (currentTab != VvNavTab.saved) {
                       onOpenMyShaders?.call();
                     }
                   },

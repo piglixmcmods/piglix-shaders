@@ -3,11 +3,9 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:universal_html/html.dart' as html;
 import 'package:uuid/uuid.dart';
 
 import 'io_stub.dart' if (dart.library.io) 'io_real.dart';
@@ -20,12 +18,15 @@ import 'vv_config.dart';
 import 'vv_draft_store.dart';
 import 'vv_editor_widgets.dart';
 import 'vv_generator.dart';
+import 'vv_global_nav_bar.dart';
 import 'vv_import.dart';
 import 'vv_tab_previews.dart';
 import 'vv_tabs_visual.dart';
 import 'vv_tabs_world.dart';
 import 'vv_guide_modal.dart';
+import 'vv_pack_exporter.dart';
 import 'analytics_service.dart';
+import 'features/ai_shader_studio/ai_shader_studio_screen.dart';
 
 typedef _CompileWorkerArgs = ({
   List<int> baseZipBytes,
@@ -61,10 +62,12 @@ class ShaderEditorScreen extends StatefulWidget {
   final String shaderName;
   final ShaderPresetConfig? presetConfig;
   final VVShaderConfig? initialVVConfig;
+  final VVShaderConfig? initialUndoSnapshot;
   final String? migrationNotice;
   final int initialTabIndex;
   final PreviewUiTier? previewUiTier;
   final bool allowPreviewTickerInTests;
+  final bool popToCallerOnAiTab;
 
   const ShaderEditorScreen({
     super.key,
@@ -74,10 +77,12 @@ class ShaderEditorScreen extends StatefulWidget {
     required this.shaderName,
     this.presetConfig,
     this.initialVVConfig,
+    this.initialUndoSnapshot,
     this.migrationNotice,
     this.initialTabIndex = 0,
     this.previewUiTier,
     this.allowPreviewTickerInTests = false,
+    this.popToCallerOnAiTab = false,
   });
 
   @override
@@ -201,7 +206,15 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
     _validationNotifier = ValueNotifier<ValidationReport>(
       validateConfig(initialConfig),
     );
-    _baselineConfig = initialConfig;
+    _baselineConfig = widget.initialUndoSnapshot ?? initialConfig;
+    if (widget.initialUndoSnapshot != null &&
+        !EditorDraftStore.configsEqual(
+          widget.initialUndoSnapshot!,
+          initialConfig,
+        )) {
+      _undoHistory.record(widget.initialUndoSnapshot!);
+      _undoRevision.value++;
+    }
 
     if (noticeToShow != null && noticeToShow.isNotEmpty) {
       final msg = noticeToShow;
@@ -419,6 +432,13 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
     );
   }
 
+  Future<void> _navigateFromEditor(VoidCallback action) async {
+    final ok = await _confirmDiscardEdits();
+    if (ok && mounted) {
+      action();
+    }
+  }
+
   Future<bool> _confirmDiscardEdits() async {
     if (_isGenerated) {
       return true;
@@ -567,45 +587,22 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
     final pName = sanitizeMcpackFileName(
       _generatedPackName ?? _config.packName,
     );
-    unawaited(
-      AnalyticsService.logShaderExport(
-        packName: pName,
-        format: 'mcpack',
-        byteSize: _generatedPackBytes?.length,
-      ),
-    );
     try {
-      if (kIsWeb) {
-        final blob = html.Blob([
-          Uint8List.fromList(_generatedPackBytes!),
-        ], 'application/zip');
-        final url = html.Url.createObjectUrlFromBlob(blob);
-        html.AnchorElement(href: url)
-          ..setAttribute('download', pName)
-          ..click();
-        html.Url.revokeObjectUrl(url);
-        _snack('$pName downloaded!');
-      } else {
-        try {
-          await FileSaver.instance.saveFile(
-            name: pName.replaceAll('.mcpack', ''),
-            bytes: Uint8List.fromList(_generatedPackBytes!),
-            fileExtension: 'mcpack',
-            mimeType: MimeType.other,
-          );
-          _snack('Saved: $pName');
-        } catch (e) {
-          _snack(
-            UserShaderStore.formatStorageError(
-              e,
-              prefix: 'Could not save to Downloads — use Share instead',
-            ),
-            isError: true,
-          );
-        }
-      }
+      final msg = await downloadMcpackBytes(
+        bytes: _generatedPackBytes!,
+        fileName: pName,
+      );
+      if (!mounted) return;
+      _snack(msg);
     } catch (e) {
-      _snack('Download error: $e', isError: true);
+      if (!mounted) return;
+      _snack(
+        UserShaderStore.formatStorageError(
+          e,
+          prefix: 'Could not save to Downloads — use Share instead',
+        ),
+        isError: true,
+      );
     }
   }
 
@@ -677,42 +674,8 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
           backgroundColor: kVVSurface,
           elevation: 0,
           toolbarHeight: 52,
-          titleSpacing: 6,
-          leadingWidth: 46,
-          leading: Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: Center(
-              child: VVPixelBox(
-                fillColor: kVVCard,
-                borderColor: kVVBorder,
-                borderWidth: 1.2,
-                step: 2.0,
-                hasShadow: false,
-                child: SizedBox(
-                  width: 36,
-                  height: 36,
-                  child: IconButton(
-                    key: const Key('vv_home_btn'),
-                    tooltip: 'Home',
-                    icon: const Icon(
-                      Icons.home_rounded,
-                      color: Colors.white,
-                      size: 18,
-                    ),
-                    padding: EdgeInsets.zero,
-                    onPressed: () async {
-                      final ok = await _confirmDiscardEdits();
-                      if (ok && context.mounted) {
-                        Navigator.of(
-                          context,
-                        ).popUntil((route) => route.isFirst);
-                      }
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ),
+          automaticallyImplyLeading: false,
+          titleSpacing: 12,
           centerTitle: false,
           title: Row(
             children: [
@@ -1078,7 +1041,61 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
             ],
           ),
         ),
-        bottomNavigationBar: _buildBottomBar(accent),
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildBottomBar(accent),
+            VvGlobalBottomNav(
+              currentTab: VvNavTab.builder,
+              onOpenHome: () => _navigateFromEditor(
+                () => Navigator.of(context).popUntil((r) => r.isFirst),
+              ),
+              onOpenBuilder: () {},
+              onOpenAi: () => _navigateFromEditor(() {
+                if (widget.popToCallerOnAiTab &&
+                    Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                  return;
+                }
+                fastPushReplacement(
+                  context,
+                  AiShaderStudioScreen(
+                    initialConfig: VVShaderConfig(packName: _config.packName),
+                    uploadedLogoBytes: _activeLogoBytes,
+                    uploadedShaderBytes: widget.uploadedShaderBytes,
+                    uploadedShaderName: widget.uploadedShaderName,
+                    entrySource: 'builder_nav',
+                  ),
+                );
+              }),
+              onOpenSaved: () => _navigateFromEditor(
+                () => fastPushReplacement(context, const MyShadersScreen()),
+              ),
+              onOpenPresets: () => _navigateFromEditor(
+                () => fastPushReplacement(
+                  context,
+                  ShaderPresetsScreen(
+                    onSelectPreset: (preset) {
+                      fastPushReplacement(
+                        context,
+                        ShaderEditorScreen(
+                          uploadedShaderBytes: null,
+                          uploadedShaderName: null,
+                          uploadedLogoBytes: null,
+                          shaderName: preset.name,
+                          initialVVConfig: preset.vvConfig?.copyWith(
+                            packName: preset.name,
+                          ),
+                          presetConfig: preset.vvConfig == null ? preset : null,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1097,11 +1114,11 @@ class _ShaderEditorScreenState extends State<ShaderEditorScreen>
                 color: kVVSurface,
                 border: Border(top: BorderSide(color: kVVBorder)),
               ),
-              padding: EdgeInsets.only(
+              padding: const EdgeInsets.only(
                 left: 14,
                 right: 14,
                 top: 10,
-                bottom: 10 + MediaQuery.of(context).padding.bottom,
+                bottom: 10,
               ),
               child: (isGenerated && _generatedPackBytes != null)
                   ? Row(
@@ -2075,7 +2092,7 @@ class _DiscardEditsDialog extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       const Text(
-                        'Going home will discard your unsaved edits for this shader pack. Do you want to keep editing or discard?',
+                        'Leaving the builder will discard your unsaved edits for this shader pack. Do you want to keep editing or discard?',
                         style: TextStyle(
                           color: Colors.white70,
                           fontSize: 13,

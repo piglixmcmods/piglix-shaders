@@ -1,0 +1,26 @@
+name = "piglix-ai-shader-studio"
+main = "src/index.ts"
+compatibility_date = "2026-04-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "shader-generator-for-mcpe"
+EXPERIMENT_VERSION = "v1"
+ENABLE_SECONDARY_GEMINI = "false"
+GEMINI_MODEL = "gemini-2.5-flash"
+ALLOWED_ORIGINS = "https://piglixmcmods.dev,http://localhost:8080"
+DAILY_NEURONS_SAFETY_CAP = "8000"
+MAX_REQUESTS_PER_MINUTE = "6"
+TURNSTILE_REQUIRED_WEB = "false"
+
+# Create the D1 database with:
+#   npx wrangler d1 create piglix-ai-studio-db
+# Then replace database_id below with the generated UUID and apply migrations:
+#   npx wrangler d1 migrations apply piglix-ai-studio-db --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "piglix-ai-studio-db"
+database_id = "c2ebe16f-9bb0-4445-8248-561b24fdc887"
+migrations_dir = "migrations"
+
+[ai]
+binding = "AI"

@@ -12,6 +12,7 @@ import 'package:piglix_shader_builder/io_real.dart';
 import 'package:piglix_shader_builder/my_shaders_screen.dart';
 import 'package:piglix_shader_builder/vv_config.dart';
 import 'package:piglix_shader_builder/vv_import.dart';
+import 'package:piglix_shader_builder/vv_pack_exporter.dart';
 import 'package:piglix_shader_builder/vv_shader_editor.dart';
 
 final class _FakePlatformFile extends PlatformFile {
@@ -252,6 +253,11 @@ void main() {
             if (call.method == 'getExternalStorageDirectory') {
               return '${tempRoot.path}/ext';
             }
+            if (call.method == 'getDownloadsDirectory') {
+              final dl = Directory('${tempRoot.path}/downloads')
+                ..createSync(recursive: true);
+              return dl.path;
+            }
             return tempRoot.path;
           });
 
@@ -269,9 +275,24 @@ void main() {
         ..createSync(recursive: true);
       File('${savedDir.path}/shaders_manifest.json').writeAsStringSync('[]');
       UserShaderStore.resetForTesting();
+
+      final downloadsDir = Directory('${tempRoot.path}/downloads')
+        ..createSync(recursive: true);
+      debugSaveToDownloadsOverride =
+          ({
+            required String name,
+            required Uint8List bytes,
+            required String fileExtension,
+            required dynamic mimeType,
+          }) async {
+            final outFile = File('${downloadsDir.path}/$name.$fileExtension');
+            await outFile.writeAsBytes(bytes, flush: true);
+            return outFile.path;
+          };
     });
 
     tearDown(() async {
+      debugSaveToDownloadsOverride = null;
       FilePickerPlatform.instance = originalPicker;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(pathChannel, null);
@@ -520,12 +541,33 @@ void main() {
         expect(shareArgs['title'], 'Share Studio Shader.mcpack');
         expect(File(shareArgs['filePath'] as String).existsSync(), isTrue);
 
-        // Trigger Download .mcpack
+        // Trigger Download .mcpack -> saves directly into Downloads folder
         await tester.tap(find.byTooltip('Download .mcpack'));
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 100)),
         );
         await tester.pumpAndSettle();
+        final exportedDownload = File(
+          '${tempRoot.path}/downloads/Studio Shader.mcpack',
+        );
+        expect(exportedDownload.existsSync(), isTrue);
+        expect(exportedDownload.lengthSync(), greaterThan(0));
+      },
+    );
+
+    test(
+      'downloadMcpackBytes saves AI/manual .mcpack directly to Downloads directory',
+      () async {
+        final msg = await downloadMcpackBytes(
+          bytes: _buildMinimalValidMcpack(packName: 'AI Sunset'),
+          fileName: 'AI Sunset.mcpack',
+        );
+        expect(msg, 'Saved to Downloads: AI Sunset.mcpack');
+        final downloadedFile = File(
+          '${tempRoot.path}/downloads/AI Sunset.mcpack',
+        );
+        expect(downloadedFile.existsSync(), isTrue);
+        expect(downloadedFile.lengthSync(), greaterThan(0));
       },
     );
   });

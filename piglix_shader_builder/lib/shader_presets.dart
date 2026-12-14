@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:flutter/material.dart';
+import 'features/ai_shader_studio/ai_shader_studio_screen.dart';
 import 'piglix_logo_data.dart';
 import 'theme_controller.dart';
 import 'vv_global_nav_bar.dart';
@@ -689,6 +690,8 @@ Future<Uint8List> generateShaderItemPackIcon(
 class ShaderPresetsScreen extends StatefulWidget {
   final Function(ShaderPresetConfig) onSelectPreset;
   final VoidCallback? onOpenBuilder;
+  final VoidCallback? onOpenAi;
+  final WidgetBuilder? aiPageBuilder;
   final VoidCallback? onOpenGallery;
   final WidgetBuilder? galleryPageBuilder;
   final VoidCallback? onOpenSettings;
@@ -698,6 +701,8 @@ class ShaderPresetsScreen extends StatefulWidget {
     super.key,
     required this.onSelectPreset,
     this.onOpenBuilder,
+    this.onOpenAi,
+    this.aiPageBuilder,
     this.onOpenGallery,
     this.galleryPageBuilder,
     this.onOpenSettings,
@@ -766,6 +771,36 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
     ),
   );
 
+  void _navigateToAi() {
+    if (widget.aiPageBuilder != null) {
+      fastPushReplacement(context, widget.aiPageBuilder!(context));
+      return;
+    }
+    if (widget.onOpenAi != null) {
+      widget.onOpenAi!();
+      return;
+    }
+    fastPushReplacement(
+      context,
+      AiShaderStudioScreen(
+        initialConfig: const VVShaderConfig(),
+        entrySource: 'presets_nav',
+        onOpenBuilder: widget.onOpenBuilder,
+        savedPageBuilder: widget.galleryPageBuilder,
+        onOpenSaved: widget.onOpenGallery,
+        presetsPageBuilder: (_) => ShaderPresetsScreen(
+          onSelectPreset: widget.onSelectPreset,
+          onOpenBuilder: widget.onOpenBuilder,
+          onOpenGallery: widget.onOpenGallery,
+          galleryPageBuilder: widget.galleryPageBuilder,
+          onOpenSettings: widget.onOpenSettings,
+          onOpenUpload: widget.onOpenUpload,
+        ),
+        onOpenUpload: widget.onOpenUpload,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette(true);
@@ -777,6 +812,7 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
       drawer: VvGlobalDrawer(
         currentTab: VvNavTab.presets,
         onOpenEditor: widget.onOpenBuilder,
+        onOpenAiStudio: _navigateToAi,
         onOpenMyShaders: () {
           if (widget.galleryPageBuilder != null) {
             fastPushReplacement(context, widget.galleryPageBuilder!(context));
@@ -893,7 +929,9 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
                       final p = presets[index];
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 14),
-                        child: _buildPresetCard(context, p, palette),
+                        child: RepaintBoundary(
+                          child: _buildPresetCard(context, p, palette),
+                        ),
                       );
                     }, childCount: presets.length),
                   ),
@@ -901,28 +939,22 @@ class _ShaderPresetsScreenState extends State<ShaderPresetsScreen> {
               ],
             ),
           ),
-
-          // Shared Bottom Navigation Bar (Consistent with Home & Gallery)
-          VvGlobalBottomNav(
-            currentTab: VvNavTab.presets,
-            onOpenHome: () => Navigator.popUntil(context, (r) => r.isFirst),
-            onOpenBuilder: () => widget.onOpenBuilder?.call(),
-            onOpenGallery: () {
-              if (widget.galleryPageBuilder != null) {
-                fastPushReplacement(
-                  context,
-                  widget.galleryPageBuilder!(context),
-                );
-              } else {
-                widget.onOpenGallery?.call();
-              }
-            },
-            onOpenPresets: () {},
-            onOpenSettings: () {
-              _scaffoldKey.currentState?.openDrawer();
-            },
-          ),
         ],
+      ),
+      // Shared Bottom Navigation Bar (Consistent with Home, Builder, AI, Saved & Presets)
+      bottomNavigationBar: VvGlobalBottomNav(
+        currentTab: VvNavTab.presets,
+        onOpenHome: () => Navigator.popUntil(context, (r) => r.isFirst),
+        onOpenBuilder: () => widget.onOpenBuilder?.call(),
+        onOpenAi: _navigateToAi,
+        onOpenSaved: () {
+          if (widget.galleryPageBuilder != null) {
+            fastPushReplacement(context, widget.galleryPageBuilder!(context));
+          } else {
+            widget.onOpenGallery?.call();
+          }
+        },
+        onOpenPresets: () {},
       ),
     );
   }

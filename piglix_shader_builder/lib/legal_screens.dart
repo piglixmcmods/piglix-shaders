@@ -225,36 +225,36 @@ class LegalPage extends StatelessWidget {
           _legalCard(
             title: 'Overview',
             content:
-                'Piglix Labs ("we", "our", or "us") operates the Shader Generator for MCPE mobile application. This page informs you of our policies regarding the collection, use, and disclosure of personal data when you use our Application.',
+                'Piglix Labs ("we", "our", or "us") operates the Shader Generator for MCPE mobile application (com.piglixlabs.shadermakerformcpe). This page informs you of our policies regarding the collection, use, and disclosure of data when you use our Application.',
           ),
           _legalCard(
-            title: '1. Information Collection and Use',
+            title: '1. Data We Collect & Process',
             content:
-                'Shader Generator for MCPE is designed as a standalone utility tool:\n\n'
-                '• Zero Personal Data Collection: We do NOT collect, store, or sell any personally identifiable information (PII) such as your name, email, phone number, or physical location.\n\n'
-                '• Local Processing: All shader configurations, lighting adjustments, and pack generations are processed directly and locally on your device.',
+                '• No Personal Account or PII: We do NOT collect, store, or sell personally identifiable information (PII) such as your name, email, phone number, or physical location.\n\n'
+                '• Local Processing: Manual shader configurations, lighting adjustments, and .mcpack generations are processed directly and locally on your device.\n\n'
+                '• Optional AI Shader Studio: When you use AI Shader Studio, the app uses Google Firebase Anonymous Authentication (an anonymous random ID) to enforce free credit limits. Your text prompt and a sanitized shader settings snapshot are sent over HTTPS to our Cloudflare Worker and processed by Cloudflare Workers AI solely to return a shader patch. Raw prompt text is not stored in our database; anonymous operational metadata (UID, prompt length, generated patch JSON, model/provider, latency, error codes, and optional feedback choice) is stored in Cloudflare D1.',
           ),
           _legalCard(
             title: '2. Device Storage & File Permissions',
             content:
-                'The Application may request permission to access device storage solely for the purpose of exporting and saving generated shader .mcpack files directly to your device or Minecraft resource pack folder. We do not access, read, or modify any personal photos, private documents, or unrelated files.',
+                'The Application may request permission to access device storage solely for the purpose of importing and exporting generated shader .mcpack files directly to your device or Minecraft resource pack folder. We do not access, read, or modify any personal photos, private documents, or unrelated files.',
           ),
           _legalCard(
             title: '3. Advertising & Anonymous Usage Analytics',
             content:
-                'Shader Generator for MCPE does NOT contain any third-party advertising SDKs or ad trackers.\n\n'
-                'All shader configurations and .mcpack files are compiled 100% locally on your device. On mobile builds, the app uses Google Firebase Analytics solely to record anonymous, non-personal usage events (such as app opens, preset selections, guide views, and shader exports) to improve app stability and features.',
+                'Shader Generator for MCPE does NOT contain any third-party advertising SDKs, banner ads, or ad networks, and we do not sell data to data brokers.\n\n'
+                'On mobile builds, the app uses Google Firebase Analytics (which uses the Android Advertising ID strictly for analytics) to record anonymous, non-personal usage events (such as app opens, preset selections, guide views, and shader exports) to improve app stability and features.',
           ),
           _legalCard(
-            title: '4. Families & All-Audience Friendly',
+            title: '4. Data Retention, Deletion & Families',
             content:
-                'Our Application is designed for all audiences and entertainment gaming players of all ages.\n\n'
-                'The Application collects no personally identifiable information (PII), requires no account, and contains zero advertisements. Aggregate usage telemetry collected by Firebase Analytics does not identify individual users.',
+                'All network communication uses encrypted HTTPS (TLS). Clearing app data or reinstalling resets your anonymous Firebase ID. To request deletion of anonymous server-side AI usage records, email realpiglix@gmail.com.\n\n'
+                'The Application collects no PII, requires no personal login, and serves zero ads, consistent with COPPA, GDPR-K, and Google Play Families policies.',
           ),
           _legalCard(
             title: '5. Changes to This Policy',
             content:
-                'We may update our Privacy Policy periodically. Any updates will be posted directly to this page with a revised "Last updated" date.',
+                'We may update our Privacy Policy periodically. Any updates will be posted directly to this page and our hosted policy URL with a revised "Last updated" date.',
           ),
           _legalCard(
             title: '6. Official Web Policy & Contact',

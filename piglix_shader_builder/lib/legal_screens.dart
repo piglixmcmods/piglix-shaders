@@ -259,7 +259,7 @@ class LegalPage extends StatelessWidget {
           _legalCard(
             title: '6. Official Web Policy & Contact',
             content:
-                'Official Hosted Policy (Vercel):\nhttps://mcpe-shader-privacy.vercel.app\n\n'
+                'Official Hosted Policy:\nhttps://mcpe-shader-privacy.pages.dev/\n\n'
                 'If you have questions regarding our Privacy Policy or data safety, contact us at:\n'
                 'Email: realpiglix@gmail.com',
           ),

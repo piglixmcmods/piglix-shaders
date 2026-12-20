@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Privacy Policy - Shader Generator for MCPE | Piglix Labs</title>
-  <meta name="description" content="Official Privacy Policy and Terms for Shader Generator for MCPE by Piglix Labs. Local on-device shader processing with anonymous Firebase usage analytics.">
+  <meta name="description" content="Official Privacy Policy for Shader Generator for MCPE by Piglix Labs. Local on-device shader processing, optional AI Shader Studio, and anonymous Firebase analytics.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Pixelify+Sans:wght@600;700&display=swap" rel="stylesheet">
@@ -116,7 +116,7 @@
     <header>
       <div class="badge">Official Legal Policy</div>
       <h1>Shader Generator for MCPE</h1>
-      <p class="meta">Piglix Labs &bull; Last updated: November 11, 2026</p>
+      <p class="meta">Piglix Labs &bull; Last updated: December 20, 2026</p>
     </header>
 
     <div class="card highlight">
@@ -127,40 +127,51 @@
 
     <div class="card">
       <h2>1. Overview & Privacy Commitment</h2>
-      <p>Piglix Labs ("we", "our", or "us") operates the <strong>Shader Generator for MCPE</strong> mobile application. We are committed to protecting your privacy. All shader editing and <code>.mcpack</code> generation runs locally on your device.</p>
+      <p>Piglix Labs ("we", "our", or "us") operates the <strong>Shader Generator for MCPE</strong> mobile application (package: <code>com.piglixlabs.shadermakerformcpe</code>). We are committed to protecting your privacy. Core shader editing, preset customization, previewing, and <code>.mcpack</code> generation run locally on your device.</p>
     </div>
 
     <div class="card">
-      <h2>2. Zero Personal Data Collection</h2>
+      <h2>2. Data We Collect & Process</h2>
       <ul>
-        <li><strong>No Personal Identifiable Information (PII):</strong> We do NOT collect, transmit, store, or sell any personal data such as your name, email, phone number, contacts, or location.</li>
-        <li><strong>100% Local On-Device Processing:</strong> All shader configurations, lighting adjustments, color parameters, and <code>.mcpack</code> archives are compiled directly and locally on your device.</li>
-        <li><strong>No Cloud Accounts:</strong> You do not need an account, password, or sign-in to use all features of the application.</li>
+        <li><strong>No Personal Account or PII:</strong> You do not need to provide your name, email address, phone number, contacts, or precise location to use the app.</li>
+        <li><strong>Local On-Device Processing:</strong> Manual shader configurations, lighting adjustments, color parameters, and exported <code>.mcpack</code> archives are processed directly on your device.</li>
+        <li><strong>Optional AI Shader Studio:</strong> When you choose to use the AI Shader Studio feature, the app creates an anonymous identifier via <strong>Google Firebase Anonymous Authentication</strong> (no email or password required) to enforce free credit limits and prevent abuse. Your submitted shader text prompt and a sanitized copy of your current shader settings are sent securely over HTTPS to our <strong>Cloudflare Worker</strong> and processed by <strong>Cloudflare Workers AI</strong> (<code>@cf/meta/llama-3.3-70b-instruct-fp8-fast</code>) solely to generate a shader parameter patch. Raw prompt text is not stored in our database; we retain anonymous operational metadata (anonymous UID, prompt length, generated patch JSON, model/provider, latency, error codes, and any optional feedback choice you submit after using free credits) in Cloudflare D1.</li>
+        <li><strong>Anonymous Usage Analytics:</strong> Mobile builds use <strong>Google Firebase Analytics</strong> (which uses the Android Advertising ID strictly for analytics) to record anonymous, non-personal app events (such as app opens, preset selections, guide views, and shader exports) to improve app stability and quality.</li>
       </ul>
     </div>
 
     <div class="card">
       <h2>3. Device Storage & File Permissions</h2>
-      <p>The Application requests storage or file saving capabilities solely to allow users to export and save their generated shader packs (<code>.mcpack</code> files) to local storage or share them with Minecraft. We do not inspect, read, or modify your personal files, private photos, or media.</p>
+      <p>The Application requests storage or file saving capabilities solely to allow users to import and export shader packs (<code>.mcpack</code> files) to local storage or share them with Minecraft. We do not inspect, read, or modify your personal files, private photos, or media.</p>
     </div>
 
     <div class="card">
-      <h2>4. Advertising & Anonymous Usage Analytics</h2>
+      <h2>4. Advertising & Third-Party Sharing</h2>
       <ul>
-        <li>No advertising SDKs or banner ad networks.</li>
-        <li>No third-party data brokers or commercial data sharing.</li>
-        <li><strong>Anonymous Event Telemetry:</strong> Mobile builds use Google Firebase Analytics solely to measure anonymous, non-personal feature events (such as app opens, preset applications, guide opens, and shader exports) to improve app quality.</li>
+        <li>No advertising SDKs, banner ads, or ad networks.</li>
+        <li>We do not sell your data or share it with data brokers or marketers.</li>
+        <li>Data is processed only by infrastructure service providers required to operate the app: <strong>Google Firebase</strong> (Anonymous Authentication &amp; Analytics) and <strong>Cloudflare</strong> (Workers, Workers AI &amp; D1 database for optional AI Shader Studio requests).</li>
       </ul>
     </div>
 
     <div class="card">
-      <h2>5. Families & All-Audience Policy</h2>
-      <p>Shader Generator for MCPE is designed for gaming audiences of all ages. The application collects zero personally identifiable information (PII), requires no login, and serves zero ads, consistent with COPPA, GDPR-K, and Google Play Families requirements.</p>
+      <h2>5. Data Retention, Deletion &amp; Security</h2>
+      <p>All network communication uses encrypted HTTPS (TLS). Local shader drafts stay on your device until you delete them or clear app data. Clearing app data or reinstalling resets your anonymous Firebase identifier on the device. If you would like us to delete any anonymous server-side AI usage or feedback records associated with your device, please email us at <a href="mailto:realpiglix@gmail.com">realpiglix@gmail.com</a>.</p>
     </div>
 
     <div class="card">
-      <h2>6. Contact Us</h2>
-      <p>If you have any questions or feedback regarding this Privacy Policy or the Application, please reach out directly:</p>
+      <h2>6. Families &amp; All-Audience Policy</h2>
+      <p>Shader Generator for MCPE is designed for gaming audiences of all ages. The application collects zero personally identifiable information (PII), requires no personal login, and serves zero ads, consistent with COPPA, GDPR-K, and Google Play Families requirements.</p>
+    </div>
+
+    <div class="card">
+      <h2>7. Changes to This Policy</h2>
+      <p>We may update this Privacy Policy from time to time to reflect app updates or legal requirements. Changes will be posted directly on this page with an updated "Last updated" date.</p>
+    </div>
+
+    <div class="card">
+      <h2>8. Contact Us</h2>
+      <p>If you have any questions, privacy requests, or feedback regarding this Privacy Policy or the Application, please reach out directly:</p>
       <p><strong>Email:</strong> <a href="mailto:realpiglix@gmail.com">realpiglix@gmail.com</a></p>
       <p><strong>Developer:</strong> Piglix Labs</p>
     </div>
